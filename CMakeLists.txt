@@ -68,6 +68,15 @@ set_target_properties(fluidx_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 find_package(Threads REQUIRED)
 target_link_libraries(fluidx_core PUBLIC Threads::Threads)
 
+if(FLUIDX_METAL)
+  # Objective-C++ bridge to Metal; shaders are compiled at run time from source embedded in the .mm file.
+  enable_language(OBJCXX)
+  target_sources(fluidx_core PRIVATE src/fluidx/backends/metal/lbm_metal.mm)
+  set_source_files_properties(src/fluidx/backends/metal/lbm_metal.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_link_libraries(fluidx_core PUBLIC "-framework Metal" "-framework Foundation")
+  target_compile_definitions(fluidx_core PUBLIC FLUIDX_HAS_METAL=1)
+endif()
+
 add_executable(fluidx-cli cli/main.cpp)
 target_link_libraries(fluidx-cli PRIVATE fluidx_core fx_warnings)
 set_target_properties(fluidx-cli PROPERTIES OUTPUT_NAME fluidx)

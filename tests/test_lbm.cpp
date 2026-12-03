@@ -20,7 +20,7 @@ SceneSetup cylinder(double mean_velocity, Real dx) {
     s.domain_min = {0, 0, 0};
     s.domain_max = {2.2f, 0.41f, 0};
     s.gravity = {0, 0, 0};
-    s.params = {{"inflow", mean_velocity}, {"viscosity", 1e-3},        {"inflow_profile", 1},  {"walls", 1},
+    s.params = {{"inflow", mean_velocity}, {"viscosity", 1e-3},       {"inflow_profile", 1},     {"walls", 1},
                 {"smagorinsky", 0},        {"reference_length", 0.1}, {"lattice_velocity", 0.05}};  // Mach 0.09
     SceneObject c;
     c.name = "cylinder";
@@ -158,4 +158,40 @@ TEST_CASE("LBM is deterministic and resumes from checkpoints", "[lbm][determinis
     a->advance(0.05);
     c->advance(0.05);
     REQUIRE(a->state_hash() == c->state_hash());
+}
+
+TEST_CASE("LBM Metal backend matches the CPU reference", "[lbm][metal]") {
+    for (int dim : {2, 3}) {
+        SceneSetup s = cylinder(1.0, 0.02f);
+        if (dim == 3) {
+            s.dim = 3;
+            s.domain_max = {1.0f, 0.4f, 0.2f};
+            s.objects[0].shape = make_sphere(Vec3{0.2f, 0.2f, 0.1f}, 0.05f);
+            s.params["walls"] = 0;  // also exercises the free-slip mirror
+        }
+        std::unique_ptr<Solver> gpu;
+        try {
+            gpu = make_lbm(s, "metal");
+        } catch (const std::runtime_error& e) {
+            SKIP("Metal unavailable: " << e.what());
+        }
+        auto cpu = make_lbm(s, "cpu");
+        for (int f = 0; f < 10; ++f) {
+            cpu->advance(0.02);
+            gpu->advance(0.02);
+        }
+        auto fc = cpu->fields(), fg = gpu->fields();
+        const FieldView *uc = nullptr, *ug = nullptr;
+        for (std::size_t k = 0; k < fc.size(); ++k)
+            if (fc[k].name == "speed") uc = &fc[k], ug = &fg[k];
+        REQUIRE(uc);
+        std::size_t n = static_cast<std::size_t>(uc->n[0]) * uc->n[1] * uc->n[2];
+        double worst = 0;
+        for (std::size_t i = 0; i < n; ++i) worst = std::max(worst, static_cast<double>(std::abs(uc->data[i] - ug->data[i])));
+        double cd_cpu = cpu->diagnostics().value("drag coefficient"), cd_gpu = gpu->diagnostics().value("drag coefficient");
+        INFO(dim << "D: largest speed difference " << worst << " m/s; Cd " << cd_cpu << " (CPU) vs " << cd_gpu << " (Metal)");
+        REQUIRE(worst < 1e-3);  // single-precision arithmetic on the GPU vs double-precision collision on the CPU
+        REQUIRE(std::abs(cd_gpu / cd_cpu - 1) < 1e-3);
+        REQUIRE(gpu->method().find("Metal") != std::string::npos);
+    }
 }
