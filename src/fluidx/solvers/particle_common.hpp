@@ -17,19 +17,6 @@
 namespace fx {
 
 template <int D>
-Vec<D> to_d(const Vec3& v) {
-    Vec<D> r;
-    for (int d = 0; d < D; ++d) r[d] = v[d];
-    return r;
-}
-template <int D>
-Vec3 to3(const Vec<D>& v) {
-    Vec3 r{};
-    for (int d = 0; d < D; ++d) r[d] = v[d];
-    return r;
-}
-
-template <int D>
 struct ParticleSystem {
     // Fluid particles.
     std::vector<Vec<D>> x, v;
