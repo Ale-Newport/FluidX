@@ -79,7 +79,7 @@ if(FLUIDX_METAL)
 endif()
 
 # GUI-independent parts of the desktop lab (simulation thread, editor model, recording); unit-tested headless.
-add_library(fluidx_app_core STATIC app/core/sim_runner.cpp)
+add_library(fluidx_app_core STATIC app/core/sim_runner.cpp app/core/document.cpp)
 target_include_directories(fluidx_app_core PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(fluidx_app_core PUBLIC fluidx_core PRIVATE fx_warnings)
 
