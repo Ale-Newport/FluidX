@@ -67,6 +67,30 @@ def test_checkpoint_round_trip_is_exact():
     assert a.state_hash() == b.state_hash()
 
 
+def test_advance_rejects_infinite_steps():
+    sim = fluidx.Simulation(fluidx.Scene.load(str(SCENES / "dam_break_2d.json")))
+    for bad in (float("inf"), float("nan"), 0.0, -1.0):
+        with pytest.raises(ValueError):
+            sim.advance(bad)
+    assert sim.time == 0
+
+
+def test_reading_while_another_thread_advances_is_safe():
+    import threading
+
+    sim = fluidx.Simulation(fluidx.Scene.load(str(SCENES / "dam_break_2d.json")))
+    worker = threading.Thread(target=lambda: [sim.advance() for _ in range(20)])
+    worker.start()
+    reads = 0
+    while worker.is_alive():
+        p = sim.particles()[0]
+        assert p["positions"].shape[0] == p["velocities"].shape[0]
+        sim.diagnostics()
+        reads += 1
+    worker.join()
+    assert reads > 0 and sim.time > 0
+
+
 def test_bad_scene_reports_the_field():
     with pytest.raises(RuntimeError, match="solver"):
         fluidx.Scene.from_dict(

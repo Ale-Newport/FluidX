@@ -82,11 +82,16 @@ TriMesh parse_gltf(const std::string& path, const MeshLimits& limits) {
         ~Guard() { cgltf_free(d); }
     } guard{data};
     // Only embedded (data:) or sibling-file buffers; refuse paths that escape the model's folder.
+    std::uint64_t buffer_bytes = 0;  // declared sizes drive the allocations: hold them to the file size limit
     for (cgltf_size i = 0; i < data->buffers_count; ++i) {
+        buffer_bytes += data->buffers[i].size;
+        if (buffer_bytes > limits.max_file_bytes) fail("glTF buffers are larger than the import limit");
         const char* uri = data->buffers[i].uri;
         if (!uri || std::strncmp(uri, "data:", 5) == 0) continue;
         std::string u(uri);
-        if (u.find("..") != std::string::npos || u.find(':') != std::string::npos || u.front() == '/' || u.front() == '\\')
+        // cgltf percent-decodes the URI after this check, so "%2e%2e/" would pass it: refuse escapes outright.
+        if (u.empty() || u.find("..") != std::string::npos || u.find(':') != std::string::npos || u.find('%') != std::string::npos ||
+            u.front() == '/' || u.front() == '\\')
             fail("glTF buffer URI points outside the model folder");
     }
     if (cgltf_load_buffers(&opt, data, path.c_str()) != cgltf_result_success) fail("glTF buffers could not be loaded");
@@ -186,7 +191,7 @@ TriMesh parse_stl(const std::string& bytes, const MeshLimits& limits) {
         std::uint32_t n = 0;
         std::memcpy(&n, bytes.data() + 80, 4);
         if (84 + std::uint64_t(n) * 50 == bytes.size()) {  // binary STL
-            if (n > limits.max_triangles) fail("too many triangles");
+            if (n > limits.max_triangles || std::size_t(n) * 3 > limits.max_vertices) fail("too many triangles");
             m.vertices.reserve(std::size_t(n) * 3);
             for (std::uint32_t t = 0; t < n; ++t) {
                 const char* rec = bytes.data() + 84 + std::size_t(t) * 50 + 12;  // skip normal

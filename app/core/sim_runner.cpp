@@ -71,7 +71,10 @@ void SimRunner::load(const Scene& scene, const std::string& backend) {
     pending_steps_ = 0;
     commands_.push_back([this, scene, backend] {
         worker_scene_ = scene;
-        backend_ = backend;
+        {
+            std::lock_guard l(mu_);
+            backend_ = backend;
+        }
         rebuild();
     });
     cv_.notify_all();
@@ -161,8 +164,17 @@ void SimRunner::schedule_params(std::vector<ParamEvent> events) {
     std::stable_sort(events.begin(), events.end(), [](const ParamEvent& a, const ParamEvent& b) { return a.frame < b.frame; });
     std::lock_guard lock(mu_);
     commands_.push_back([this, events = std::move(events)] {
+        std::vector<ParamEvent> initial;  // runs right after the load: the solver holds the scene's own values
+        if (solver_)
+            for (const ParamSpec& p : solver_->param_specs())
+                for (const ParamEvent& e : events)
+                    if (e.key == p.key) {
+                        initial.push_back({0, p.key, p.default_value});
+                        break;
+                    }
         std::lock_guard l(mu_);
         scheduled_ = events;
+        scheduled_initial_ = std::move(initial);
         next_scheduled_ = 0;
     });
     cv_.notify_all();
@@ -184,6 +196,7 @@ void SimRunner::restore(std::vector<char> checkpoint, std::uint64_t frame) {
         std::vector<ParamEvent> redo;
         {
             std::lock_guard l(mu_);
+            redo = scheduled_initial_;  // undo changes made after `frame`, then redo the ones before it
             frame_index_ = frame;
             history_.clear();
             probe_history_.clear();
@@ -337,15 +350,14 @@ void SimRunner::publish() {
     f->params = solver_->param_specs();
 
     std::vector<Vec3> seeds;
-    std::vector<Probe> probes;
     {
         std::lock_guard lock(mu_);
         seeds = seeds_;
-        probes = probes_;
     }
     f->streamlines = trace_streamlines(seeds);
 
     std::lock_guard lock(mu_);
+    const std::vector<Probe>& probes = probes_;  // read under this lock: set_probes clears the probe history
     if (frame_index_ > 0) history_.add(f->diagnostics);
     if (!probes.empty() && frame_index_ > 0) {
         Diagnostics row;

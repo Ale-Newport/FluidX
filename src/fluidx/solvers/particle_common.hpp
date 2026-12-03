@@ -26,6 +26,7 @@ struct ParticleSystem {
     bool accept_soft = false;       // set before init() by solvers that simulate Role::Soft
     bool rigid_as_groups = false;   // seed Role::Rigid objects as particle groups (shape matching) instead of RigidBody
     int soft_bodies = 0;
+    std::size_t min_particles = 0;  // a loaded checkpoint must have at least this many (set by solvers that index particles)
     struct RigidGroup {
         int group;
         Shape shape;
@@ -407,13 +408,47 @@ struct ParticleSystem {
     }
 
     void serialize(StateIO& io) {
+        if (!io.loading()) {
+            serialize_fields(io, x, v, T, mat, group, emitted_mass, removed_mass, bodies);
+            return;
+        }
+        // Checkpoints may come from files: read into copies and check them, so a bad one changes nothing.
+        auto x2 = x, v2 = v;
+        auto T2 = T;
+        auto mat2 = mat;
+        auto group2 = group;
+        double emitted2 = emitted_mass, removed2 = removed_mass;
+        auto bodies2 = bodies;
+        serialize_fields(io, x2, v2, T2, mat2, group2, emitted2, removed2, bodies2);
+        const std::size_t n = x2.size();
+        if (n < min_particles) throw std::runtime_error("checkpoint does not match the scene (particle count)");
+        if (v2.size() != n || T2.size() != n || mat2.size() != n || group2.size() != n)
+            throw std::runtime_error("checkpoint is corrupt (particle arrays differ in length)");
+        for (std::size_t i = 0; i < n; ++i)
+            if (mat2[i] >= materials.size() || group2[i] < -2 || group2[i] >= std::max(soft_bodies, 0))
+                throw std::runtime_error("checkpoint does not match the scene (material or body index)");
+        x = std::move(x2);
+        v = std::move(v2);
+        T = std::move(T2);
+        mat = std::move(mat2);
+        group = std::move(group2);
+        emitted_mass = emitted2;
+        removed_mass = removed2;
+        bodies = std::move(bodies2);
+        update_body_samples();
+    }
+
+private:
+    static void serialize_fields(StateIO& io, std::vector<Vec<D>>& x, std::vector<Vec<D>>& v, std::vector<Real>& T,
+                                 std::vector<std::uint8_t>& mat, std::vector<int>& group, double& emitted, double& removed,
+                                 std::vector<RigidBody>& bodies) {
         io.io(x);
         io.io(v);
         io.io(T);
         io.io(mat);
         io.io(group);
-        io.io(emitted_mass);
-        io.io(removed_mass);
+        io.io(emitted);
+        io.io(removed);
         std::uint64_t nb = bodies.size();
         io.io(nb);
         if (nb != bodies.size()) throw std::runtime_error("checkpoint does not match the scene (rigid body count)");
@@ -423,7 +458,6 @@ struct ParticleSystem {
             io.io(b.v);
             io.io(b.w);
         }
-        if (io.loading()) update_body_samples();
     }
 };
 

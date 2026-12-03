@@ -109,13 +109,14 @@ public:
 
     // Blocks until no command, step or playback is pending (or the timeout passes). For tests and scripted capture.
     bool wait_idle(double timeout_s = 60);
+    // Adds a message to the log; safe from any thread, including jobs passed to post().
+    void log(std::string msg);
 
 private:
     void worker();
     void rebuild();
     void publish();
     std::vector<std::vector<Vec3>> trace_streamlines(const std::vector<Vec3>& seeds) const;
-    void log(std::string msg);
     void apply_param(const std::string& key, double value);  // worker thread
 
     Scene scene_;  // UI-thread copy
@@ -137,6 +138,7 @@ private:
     std::vector<Probe> probes_;
     std::vector<Vec3> seeds_;
     std::vector<ParamEvent> applied_, scheduled_;
+    std::vector<ParamEvent> scheduled_initial_;  // values of the scheduled keys at frame 0, for seeking back
     std::size_t next_scheduled_ = 0;
     std::function<void(Solver&, const Frame&)> hook_;
     std::string error_;

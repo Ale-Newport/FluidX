@@ -93,26 +93,34 @@ std::vector<std::string> export_frame(const Solver& s, const std::string& dir, i
         if (!f) throw std::runtime_error("cannot write " + name);
         return f;
     };
+    auto close = [&](std::ofstream& f) {  // the final flush can fail (disk full)
+        f.close();
+        if (f.fail()) throw std::runtime_error("write failed: " + written.back());
+    };
     for (const ParticleView& p : s.particles()) {
         if (p.name == "boundary") continue;
         if (has("csv")) {
             auto f = open(safe_name(p.name) + "_" + tag.str() + ".csv");
             write_particles_csv(f, p);
+            close(f);
         }
         if (has("vtk")) {
             auto f = open(safe_name(p.name) + "_" + tag.str() + ".vtk");
             write_particles_vtk(f, p);
+            close(f);
         }
     }
     for (const FieldView& fv : s.fields()) {
         if (has("vtk")) {
             auto f = open(safe_name(fv.name) + "_" + tag.str() + ".vtk");
             write_field_vtk(f, fv);
+            close(f);
         }
     }
     if (has("json")) {
         auto f = open("diagnostics_" + tag.str() + ".json");
         f << diagnostics_json(s.diagnostics()).dump(2) << '\n';
+        close(f);
     }
     return written;
 }

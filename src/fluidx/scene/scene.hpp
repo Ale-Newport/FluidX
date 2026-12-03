@@ -36,6 +36,9 @@ struct Scene {
 // on it); Scene is the validated, ready-to-simulate form derived from it.
 // Throws std::runtime_error naming the offending field ("objects[2].center: ...").
 Scene parse_scene(const nlohmann::json& j, const std::string& base_dir = ".");
+// Parses JSON from an untrusted source. Nesting deeper than 64 levels is refused: copying or printing deeply nested
+// values recurses and would overflow the stack. Throws std::runtime_error naming `what` on any error.
+nlohmann::json parse_json_limited(const std::string& text, const std::string& what);
 // Reads a scene file (size-limited) and checks its format tag and version.
 nlohmann::json read_scene_json(const std::string& path);
 Scene load_scene(const std::string& path);

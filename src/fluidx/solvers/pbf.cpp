@@ -233,6 +233,9 @@ public:
     }
 
     void serialize(StateIO& io) override {
+        ps_.min_particles = 0;  // springs index particles: a checkpoint must hold every particle they name
+        for (const Spring& sp : springs_)
+            ps_.min_particles = std::max<std::size_t>(ps_.min_particles, std::max(sp.a, sp.b) + std::size_t(1));
         ps_.serialize(io);
         io.io(t_);
         std::vector<std::uint8_t> broken(springs_.size());

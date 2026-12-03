@@ -1,5 +1,7 @@
 // fluidx: headless runner for automated experiments, exports and benchmarks.
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -68,11 +70,16 @@ Options parse(int argc, char** argv) {
         if (i + 1 >= argc) throw std::invalid_argument(std::string(flag) + " needs a value");
         return argv[++i];
     };
+    // Integers are range-checked as doubles, before the cast (casting an out-of-range double is undefined).
+    auto to_int = [](double x, const char* flag, double lo, double hi) {
+        if (x < lo || x > hi) throw std::invalid_argument(std::string(flag) + " out of range");
+        return static_cast<int>(x);
+    };
     auto to_num = [](const std::string& v, const char* flag) {
         try {
             std::size_t used = 0;
             double x = std::stod(v, &used);
-            if (used != v.size()) throw 0;
+            if (used != v.size() || !std::isfinite(x)) throw 0;
             return x;
         } catch (...) {
             throw std::invalid_argument(std::string(flag) + ": not a number: " + v);
@@ -80,22 +87,26 @@ Options parse(int argc, char** argv) {
     };
     for (; i < argc; ++i) {
         std::string a = argv[i];
-        if (a == "--duration")
+        if (a == "--duration") {
             o.duration = to_num(next("--duration"), "--duration");
-        else if (a == "--frames")
-            o.frames = static_cast<int>(to_num(next("--frames"), "--frames"));
+            if (o.duration < 0) throw std::invalid_argument("--duration must not be negative");
+        } else if (a == "--frames")
+            o.frames = to_int(to_num(next("--frames"), "--frames"), "--frames", 0, 10'000'000);
         else if (a == "--backend")
             o.backend = next("--backend");
         else if (a == "--threads")
-            o.threads = static_cast<int>(to_num(next("--threads"), "--threads"));
+            o.threads = to_int(to_num(next("--threads"), "--threads"), "--threads", 0, 4096);
         else if (a == "--out")
             o.out = next("--out");
         else if (a == "--every")
-            o.every = std::max(1, static_cast<int>(to_num(next("--every"), "--every")));
-        else if (a == "--format")
+            o.every = to_int(to_num(next("--every"), "--every"), "--every", 1, 1e9);
+        else if (a == "--format") {
             o.formats = split(next("--format"), ',');
-        else if (a == "--repeat")
-            o.repeat = std::clamp(static_cast<int>(to_num(next("--repeat"), "--repeat")), 1, 1000);
+            for (const std::string& f : o.formats)
+                if (f != "csv" && f != "vtk" && f != "json")
+                    throw std::invalid_argument("--format: unknown format '" + f + "' (csv, vtk, json)");
+        } else if (a == "--repeat")
+            o.repeat = to_int(to_num(next("--repeat"), "--repeat"), "--repeat", 1, 1000);
         else if (a == "--quiet")
             o.quiet = true;
         else if (a == "--set") {
@@ -106,7 +117,6 @@ Options parse(int argc, char** argv) {
         } else
             throw std::invalid_argument("unknown option " + a);
     }
-    if (o.frames < -1 || o.frames > 10'000'000) throw std::invalid_argument("--frames out of range");
     return o;
 }
 
@@ -121,7 +131,9 @@ fx::Scene load(const Options& o) {
 int frame_count(const Options& o, const fx::Scene& sc) {
     if (o.frames >= 0) return o.frames;
     double d = o.duration >= 0 ? o.duration : sc.duration;
-    return static_cast<int>(std::ceil(d / sc.frame_dt - 1e-9));
+    const double n = std::ceil(d / sc.frame_dt - 1e-9);
+    if (!(n <= 10'000'000)) throw std::invalid_argument("duration / frame_dt is over 10 million frames; use --frames");
+    return static_cast<int>(std::max(n, 0.0));
 }
 
 int cmd_list(const Options& o) {
@@ -194,6 +206,8 @@ int cmd_run(const Options& o) {
     if (!o.out.empty()) {
         std::ofstream csv(std::filesystem::path(o.out) / "diagnostics.csv");
         series.write_csv(csv);
+        csv.close();
+        if (csv.fail()) throw std::runtime_error("cannot write diagnostics.csv in " + o.out);
     }
     fx::Diagnostics d = solver->diagnostics();
     std::cout << "done: " << frames << " frames, simulated " << d.time << " s in " << secs << " s wall (" << (secs > 0 ? frames / secs : 0)
@@ -204,7 +218,8 @@ int cmd_run(const Options& o) {
 
 int cmd_bench(const Options& o) {
     fx::Scene sc = load(o);
-    const int frames = o.frames >= 0 ? o.frames : 60;
+    const int frames = o.frames >= 0 || o.duration >= 0 ? frame_count(o, sc) : 60;
+    if (frames < 1) throw std::invalid_argument("bench needs at least one frame");
     std::vector<double> times;
     std::string method;
     double particles = 0;
@@ -220,10 +235,11 @@ int cmd_bench(const Options& o) {
     std::sort(times.begin(), times.end());
     double median = times[times.size() / 2];
     double spread = times.back() - times.front();
-    std::cout << "{\"scene\":\"" << sc.info.name << "\",\"method\":\"" << method << "\",\"backend\":\"" << sc.backend
-              << "\",\"threads\":" << fx::thread_count() << ",\"frames\":" << frames << ",\"repeats\":" << o.repeat
-              << ",\"elements\":" << particles << ",\"median_s\":" << median << ",\"min_s\":" << times.front()
-              << ",\"max_s\":" << times.back() << ",\"spread_s\":" << spread << ",\"frames_per_s\":" << frames / median << "}\n";
+    const nlohmann::json result = {
+        {"scene", sc.info.name},  {"method", method},      {"backend", sc.backend}, {"threads", fx::thread_count()},
+        {"frames", frames},       {"repeats", o.repeat},   {"elements", particles}, {"median_s", median},
+        {"min_s", times.front()}, {"max_s", times.back()}, {"spread_s", spread},    {"frames_per_s", median > 0 ? frames / median : 0.0}};
+    std::cout << result.dump() << "\n";
     return 0;
 }
 

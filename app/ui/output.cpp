@@ -4,7 +4,10 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <chrono>
+#include <climits>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
@@ -42,7 +45,9 @@ std::vector<char> checkpoint_of(Solver& s) {
 }
 
 std::string timestamp() {
-    std::time_t t = std::time(nullptr);
+    const auto now = std::chrono::system_clock::now();
+    const std::time_t t = std::chrono::system_clock::to_time_t(now);
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000;
     std::tm tm{};
 #ifdef _WIN32
     localtime_s(&tm, &t);
@@ -51,7 +56,9 @@ std::string timestamp() {
 #endif
     char buf[32];
     std::strftime(buf, sizeof buf, "%Y-%m-%d_%H-%M-%S", &tm);
-    return buf;
+    char frac[8];
+    std::snprintf(frac, sizeof frac, ".%03d", static_cast<int>(ms));
+    return std::string(buf) + frac;
 }
 
 }  // namespace
@@ -151,26 +158,26 @@ void Lab::after_render(int fb_w, int fb_h) {
             video_->add_frame(encode_jpeg(img, fb_w, fb_h, 90));
             video_last_ = rendered_index_;
         } catch (const std::exception& e) {
-            log(std::string("video: ") + e.what());
-            video_.reset();
-            stop_video();
+            log(std::string("video stopped: ") + e.what());
+            stop_video();  // finishes the file with the frames written so far
         }
     }
 }
 
 // ------------------------------------------------------------------ exports
 void Lab::export_frame_files(const std::vector<std::string>& formats) {
-    auto f = runner_.latest();
-    if (!f) return;
     runner_.pause();  // export the frame on screen, not one a running simulation has moved past
     video_running_ = false;
+    runner_.wait_idle(5);
+    auto f = runner_.latest();
+    if (!f) return;
     const std::string dir = output_path("exports", "_frame" + std::to_string(f->index));
     const int frame = static_cast<int>(f->index);
-    runner_.post([this, dir, frame, formats](Solver& s) {
+    runner_.post([runner = &runner_, dir, frame, formats](Solver& s) {
         std::error_code ec;
         fs::create_directories(dir, ec);
         auto files = export_frame(s, dir, frame, formats);
-        log("exported " + std::to_string(files.size()) + " files to " + dir);
+        runner->log("exported " + std::to_string(files.size()) + " files to " + dir);
     });
 }
 
@@ -266,13 +273,8 @@ void Lab::open_replay(const std::string& path) {
         " frames. Play to run it; the state is checked against the recording every " + std::to_string(kHashEvery) + " frames.");
 }
 
-// After every load or reset: a replay starts over, a recording in progress is abandoned.
+// After every load or reset: a replay starts over. (A recording in progress was saved before the restart.)
 void Lab::restart_replay() {
-    if (rec_) {
-        rec_.reset();
-        runner_.set_frame_hook(nullptr);
-        log("replay recording stopped: the simulation was restarted");
-    }
     if (!replay_) return;
     runner_.schedule_params(replay_->events);
     replay_started_ = false;
@@ -332,8 +334,10 @@ void Lab::replay_status() {
     if (f && f->index < replay_->frames) replay_started_ = true;
     if (replay_started_ && f && f->index >= replay_->frames && runner_.playing()) {  // the end of the recording
         runner_.pause();
-        log(diverged ? "replay diverged from the recording at frame " + std::to_string(at)
-                     : "replay finished: all " + std::to_string(matched) + " state checks matched the recording");
+        video_running_ = false;
+        log(diverged      ? "replay diverged from the recording at frame " + std::to_string(at)
+            : matched > 0 ? "replay finished: all " + std::to_string(matched) + " state checks matched the recording"
+                          : "replay finished (too short for a state check)");
     }
     ImGui::SameLine(0, 24);
     ImGui::AlignTextToFramePadding();
@@ -343,13 +347,17 @@ void Lab::replay_status() {
         ImGui::TextColored({0.5f, 0.85f, 0.5f, 1}, "Replay: %d checks OK", matched);
     ImGui::SameLine();
     ImGui::SetNextItemWidth(160);
-    ImGui::SliderInt("##seek", &seek_frame_, 0, static_cast<int>(replay_->frames), "frame %d");
+    ImGui::SliderInt("##seek", &seek_frame_, 0, static_cast<int>(std::min<std::uint64_t>(replay_->frames, INT_MAX)), "frame %d");
     ImGui::SameLine();
     if (ImGui::Button("Go") && !replay_->checkpoints.empty()) {
         const auto target = static_cast<std::uint64_t>(seek_frame_);
         const auto* best = &replay_->checkpoints.front();
         for (const auto& cp : replay_->checkpoints)
             if (cp.first <= target && cp.first >= best->first) best = &cp;
+        {
+            std::lock_guard lock(check_->mu);
+            check_->matched = 0;  // the frames from the checkpoint on are checked again
+        }
         runner_.restore(best->second, best->first);
         if (target > best->first) runner_.step(static_cast<int>(target - best->first));
     }
