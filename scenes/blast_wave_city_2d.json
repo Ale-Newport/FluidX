@@ -1,0 +1,23 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Blast wave in a street (2D)",
+  "category": "Compressible",
+  "complexity": "advanced",
+  "hardware": "laptop",
+  "description": "A pocket of hot, compressed air bursts between buildings. The shock front expands, reflects off walls, diffracts around corners and focuses in the street canyon. Dimensional units: air at 293 K and 1.2 kg/m^3.",
+  "instructions": "Show 'schlieren' to see the shock fronts or 'pressure' for overpressure. Probe a point on a building face to read its pressure history.",
+  "expected": "A circular shock runs outward at a few hundred m/s, weakening with distance. Reflected shocks from the facades raise the local overpressure to more than twice the incident value (regular reflection); a Mach stem forms where the shock runs along the ground.",
+  "assumptions": ["Inviscid ideal gas, gamma = 1.4", "The charge is modelled as a hot, dense air pocket (no detonation chemistry)", "Buildings are rigid and staircased to the grid"],
+  "references": ["Kinney, G. F. & Graham, K. J. (1985). Explosive Shocks in Air, 2nd ed. Springer.", "Toro, E. F., Spruce, M. & Speares, W. (1994). Restoration of the contact surface in the HLL Riemann solver. Shock Waves 4."],
+  "frame_dt": 0.0005,
+  "duration": 0.06,
+  "solver": {"type": "euler", "dim": 2, "resolution": 0.05, "gravity": [0, 0], "params": {"boundary_x": 1}},
+  "domain": {"min": [0, 0], "max": [30, 12]},
+  "objects": [
+    {"name": "charge", "role": "fluid", "material": "air", "shape": "sphere", "center": [9, 1.0], "radius": 0.8, "density": 12, "temperature": 3000},
+    {"name": "building A", "role": "obstacle", "shape": "box", "center": [3, 4], "size": [4, 8]},
+    {"name": "building B", "role": "obstacle", "shape": "box", "center": [15, 3], "size": [5, 6]},
+    {"name": "building C", "role": "obstacle", "shape": "box", "center": [24, 5], "size": [6, 10]}
+  ]
+}
