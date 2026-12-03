@@ -1,0 +1,20 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Granular column collapse (2D, MPM)",
+  "category": "Solids & granular",
+  "complexity": "basic",
+  "hardware": "laptop",
+  "description": "A 0.3 m wide, 0.4 m tall column of dry sand is released on a rough floor and slumps into a pile. MLS-MPM with Drucker-Prager plasticity (friction angle 32 degrees).",
+  "instructions": "Colour by 'plastic J' or speed. Change the material to water to compare a liquid, or 'wall_friction' to make the floor slippery.",
+  "expected": "The upper part of the column stays standing while the flanks avalanche; the front stops near 0.7-0.8 m after about one second (Lube et al. 2005 give (L - L0)/L0 ~ 1.2 a for aspect ratio a = 1.33).",
+  "assumptions": ["Dry, cohesionless sand", "Rate-independent Drucker-Prager yield", "Coulomb friction 0.62 at the floor and walls"],
+  "references": ["Klar, G. et al. (2016). Drucker-Prager elastoplasticity for sand animation. ACM TOG 35(4).", "Lube, G. et al. (2005). Collapses of two-dimensional granular columns. Phys. Rev. E 72, 041301."],
+  "frame_dt": 0.0166667,
+  "duration": 2,
+  "solver": {"type": "mpm", "dim": 2, "resolution": 0.01, "params": {"wall_friction": 0.62}},
+  "domain": {"min": [0, 0], "max": [1.5, 0.6]},
+  "objects": [
+    {"name": "column", "role": "fluid", "material": "sand", "shape": "box", "center": [0.15, 0.2], "size": [0.3, 0.4]}
+  ]
+}

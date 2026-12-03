@@ -1,0 +1,23 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Snow avalanche hits a hut (2D, MPM)",
+  "category": "Solids & granular",
+  "complexity": "intermediate",
+  "hardware": "laptop",
+  "description": "A slab of snow breaks loose on a 35 degree slope, fractures into clumps and piles up against a hut at the bottom. Snow is fixed-corotated elasticity with clamped singular values and hardening on compaction.",
+  "instructions": "Colour by 'plastic J' to see where the snow compacted (below 1) or loosened (above 1). Raise 'stiffness_scale' for icy, brittle snow.",
+  "expected": "The slab cracks into chunks as it accelerates, the impact compacts snow against the hut wall, and a deposit with a steep front forms behind it.",
+  "assumptions": ["Stomakhin et al. (2013) snow parameters (critical compression 2.5%, stretch 0.75%, hardening 10)", "No air drag or entrainment"],
+  "references": ["Stomakhin, A. et al. (2013). A material point method for snow simulation. ACM TOG 32(4)."],
+  "frame_dt": 0.0166667,
+  "duration": 4,
+  "solver": {"type": "mpm", "dim": 2, "resolution": 0.02, "params": {"wall_friction": 0.2}},
+  "domain": {"min": [0, 0], "max": [4, 2]},
+  "objects": [
+    {"name": "slope", "role": "obstacle", "shape": "box", "center": [1.2, 0.6], "size": [3.2, 0.6], "rotation": [0, 0, -35]},
+    {"name": "slab", "role": "fluid", "material": "snow", "shape": "box", "center": [0.6, 1.49], "size": [0.7, 0.12], "rotation": [0, 0, -35]},
+    {"name": "rock", "role": "obstacle", "shape": "sphere", "center": [1.41, 0.72], "radius": 0.12},
+    {"name": "hut", "role": "obstacle", "shape": "box", "center": [3.1, 0.25], "size": [0.4, 0.5]}
+  ]
+}
