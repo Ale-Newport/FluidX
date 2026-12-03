@@ -11,6 +11,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -81,7 +82,11 @@ struct SceneSetup {
     std::vector<SceneObject> objects;
     std::map<std::string, double> params;  // solver-specific settings (see ParamSpec)
 
+    // Set by make_solver while it constructs a solver, to find parameters no solver reads (typos).
+    static inline thread_local std::set<std::string>* param_reads = nullptr;
+
     double param(const std::string& key, double fallback) const {
+        if (param_reads) param_reads->insert(key);
         auto it = params.find(key);
         return it == params.end() ? fallback : it->second;
     }

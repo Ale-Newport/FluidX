@@ -36,6 +36,18 @@ TEST_CASE("Scene parsing reports the offending field") {
     REQUIRE_THROWS_WITH(parse_scene(j), ContainsSubstring("solver.type: unknown method 'warp_drive'"));
 }
 
+TEST_CASE("Building a solver rejects parameters it does not know") {
+    json j = minimal();
+    j["solver"]["params"] = {{"viscosity_temperature_coefficient", 0.002}};  // the real key ends in _coeff
+    Scene s = parse_scene(j);
+    REQUIRE_THROWS_WITH(make_solver(s.solver, s.setup, "cpu"),
+                        ContainsSubstring("solver.params.viscosity_temperature_coefficient: unknown parameter") &&
+                            ContainsSubstring("viscosity_temperature_coeff"));
+    j["solver"]["params"] = {{"viscosity_temperature_coeff", 0.002}};
+    s = parse_scene(j);
+    REQUIRE(make_solver(s.solver, s.setup, "cpu") != nullptr);
+}
+
 TEST_CASE("Every bundled scene parses and builds its solver") {
     const std::filesystem::path dir = std::filesystem::path(FLUIDX_SOURCE_DIR) / "scenes";
     int count = 0;
