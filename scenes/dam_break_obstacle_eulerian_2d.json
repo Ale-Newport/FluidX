@@ -1,0 +1,21 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Dam break against a block (2D, Eulerian)",
+  "category": "Liquids",
+  "complexity": "intermediate",
+  "hardware": "laptop",
+  "description": "A water column collapses and its surge hits a square block. The liquid is a level set on a fixed grid: no particles, a sharp free surface and volume held constant by a global correction.",
+  "instructions": "Show the 'level set' field to see the signed distance to the surface, or 'pressure' for the impact load on the block. Turn 'volume_correction' off to see how much volume plain semi-Lagrangian advection loses.",
+  "expected": "The surge overtops the block and plunges behind it. Liquid area stays at 0.18 m^2 to within a fraction of a percent; with the correction off it drifts down by several percent.",
+  "assumptions": ["Inviscid, incompressible liquid", "Air is not simulated", "First-order semi-Lagrangian advection smooths thin sheets and small droplets"],
+  "references": ["Osher, S. & Sethian, J. A. (1988). Fronts propagating with curvature-dependent speed. J. Comput. Phys. 79(1).", "Zhao, H. (2005). A fast sweeping method for eikonal equations. Math. Comp. 74(250)."],
+  "frame_dt": 0.0166667,
+  "duration": 4,
+  "solver": {"type": "eulerian", "dim": 2, "resolution": 0.01},
+  "domain": {"min": [0, 0], "max": [1.6, 0.8]},
+  "objects": [
+    {"name": "water column", "role": "fluid", "material": "water", "shape": "box", "center": [0.15, 0.3], "size": [0.3, 0.6]},
+    {"name": "block", "role": "obstacle", "shape": "box", "center": [0.9, 0.06], "size": [0.12, 0.12]}
+  ]
+}

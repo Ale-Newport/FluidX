@@ -5,6 +5,7 @@ add_executable(fluidx_tests
   test_sph.cpp
   test_pbf.cpp
   test_mac_grid.cpp
+  test_grid_liquids.cpp
 )
 target_link_libraries(fluidx_tests PRIVATE fluidx_core fx_warnings Catch2::Catch2WithMain)
 target_compile_definitions(fluidx_tests PRIVATE FLUIDX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
