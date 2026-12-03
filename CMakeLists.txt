@@ -21,6 +21,12 @@ if(NOT APPLE)
   set(FLUIDX_METAL OFF)
 endif()
 
+if(APPLE)
+  # Before any subdirectory is added, or its build rules miss them: GLFW's Cocoa backend is Objective-C,
+  # the Metal bridge Objective-C++.
+  enable_language(OBJC OBJCXX)
+endif()
+
 include(cmake/Dependencies.cmake)
 
 # Warnings for our own code only.
@@ -30,7 +36,7 @@ if(MSVC)
   # and C4127 flags `if constexpr`-style dimension checks. GCC/Clang keep their full warning set.
   target_compile_options(fx_warnings INTERFACE /W4 /wd4244 /wd4267 /wd4305 /wd4127 /permissive- /bigobj
     $<$<BOOL:${FLUIDX_WERROR}>:/WX>)
-  target_compile_definitions(fx_warnings INTERFACE _USE_MATH_DEFINES NOMINMAX)
+  target_compile_definitions(fx_warnings INTERFACE _USE_MATH_DEFINES NOMINMAX _CRT_SECURE_NO_WARNINGS)
 else()
   target_compile_options(fx_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wno-unused-parameter
                          $<$<BOOL:${FLUIDX_WERROR}>:-Werror>)
@@ -71,7 +77,6 @@ target_link_libraries(fluidx_core PUBLIC Threads::Threads)
 
 if(FLUIDX_METAL)
   # Objective-C++ bridge to Metal; shaders are compiled at run time from source embedded in the .mm file.
-  enable_language(OBJCXX)
   target_sources(fluidx_core PRIVATE src/fluidx/backends/metal/lbm_metal.mm)
   set_source_files_properties(src/fluidx/backends/metal/lbm_metal.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_link_libraries(fluidx_core PUBLIC "-framework Metal" "-framework Foundation")
@@ -79,9 +84,19 @@ if(FLUIDX_METAL)
 endif()
 
 # GUI-independent parts of the desktop lab (simulation thread, editor model, recording); unit-tested headless.
-add_library(fluidx_app_core STATIC app/core/sim_runner.cpp app/core/document.cpp)
+add_library(fluidx_app_core STATIC app/core/sim_runner.cpp app/core/document.cpp app/core/image_io.cpp)
 target_include_directories(fluidx_app_core PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(fluidx_app_core PUBLIC fluidx_core PRIVATE fx_warnings)
+target_link_libraries(fluidx_app_core PUBLIC fluidx_core PRIVATE fx_stb fx_warnings)
+
+if(FLUIDX_BUILD_APP)
+  add_library(fx_glad STATIC third_party/glad/src/gl.c)
+  target_include_directories(fx_glad SYSTEM PUBLIC third_party/glad/include)
+  add_executable(fluidx-lab app/main.cpp app/ui/lab.cpp app/ui/panels.cpp app/ui/renderer.cpp app/ui/gl.cpp)
+  target_link_libraries(fluidx-lab PRIVATE fluidx_app_core fx_imgui fx_glad fx_warnings)
+  # Fallback location of the bundled scenes when running from the build tree.
+  target_compile_definitions(fluidx-lab PRIVATE FLUIDX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+  install(TARGETS fluidx-lab RUNTIME DESTINATION bin)
+endif()
 
 add_executable(fluidx-cli cli/main.cpp)
 target_link_libraries(fluidx-cli PRIVATE fluidx_core fx_warnings)

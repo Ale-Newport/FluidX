@@ -110,3 +110,26 @@ TEST_CASE("Particle sets carry a colour for every material index") {
         }
     }
 }
+
+#include <filesystem>
+#include <fstream>
+
+#include "app/core/image_io.hpp"
+
+TEST_CASE("Screenshots and video frames encode") {
+    const int w = 64, h = 32;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(w) * h * 4);
+    for (std::size_t i = 0; i < px.size(); ++i) px[i] = static_cast<std::uint8_t>(i * 7);
+    auto jpg = encode_jpeg(px, w, h, 85);
+    REQUIRE(jpg.size() > 100);
+    CHECK(jpg[0] == 0xFF);
+    CHECK(jpg[1] == 0xD8);  // JPEG start-of-image marker
+    auto path = std::filesystem::temp_directory_path() / "fluidx_shot_test.png";
+    write_png(path.string(), px, w, h);
+    std::ifstream in(path, std::ios::binary);
+    char sig[8] = {};
+    in.read(sig, 8);
+    CHECK(std::string(sig + 1, 3) == "PNG");
+    std::filesystem::remove(path);
+    CHECK_THROWS(encode_jpeg(px, w, h + 1));
+}
