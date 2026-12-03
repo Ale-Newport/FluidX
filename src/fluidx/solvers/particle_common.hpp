@@ -44,6 +44,7 @@ struct ParticleSystem {
     std::vector<RigidBody> bodies;
     std::vector<int> body_first_sample;  // offset into bx of each body's samples
     std::vector<Shape> statics;          // static/kinematic obstacles (for projection)
+    std::vector<Shape> seed_blockers;    // obstacles and heaters: no fluid is seeded inside them
     std::vector<Vec3> static_velocity;
     struct Emitter {
         std::vector<Vec<D>> slots;
@@ -91,6 +92,8 @@ struct ParticleSystem {
         std::vector<std::size_t> object_start{0};  // psi is computed per object
         object_start.push_back(boundary.size());
 
+        for (const SceneObject& o : s.objects)  // collected first so object order does not matter
+            if (o.role == Role::Obstacle || o.role == Role::Heater) seed_blockers.push_back(o.shape);
         for (const SceneObject& o : s.objects) {
             switch (o.role) {
                 case Role::Fluid:
@@ -211,6 +214,9 @@ struct ParticleSystem {
         for (const Vec3& p3 : pts) {
             Vec<D> p = to_d<D>(p3);
             if (!inside_domain(p)) continue;
+            // Same clearance project() keeps, so a fluid drawn over a wall does not start inside it.
+            if (std::any_of(seed_blockers.begin(), seed_blockers.end(), [&](const Shape& b) { return b.sdf(p) < Real(0.25) * spacing; }))
+                continue;
             if (x.size() >= max_particles) {
                 warnings.push_back("particle limit reached while seeding '" + o.name + "'");
                 return;
