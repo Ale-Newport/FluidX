@@ -1,0 +1,136 @@
+// Runs a solver on a worker thread so the UI never blocks on physics. The UI sends commands
+// (play, pause, step, reset, parameter changes) and reads immutable snapshots of the latest frame.
+#pragma once
+
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "fluidx/io/export.hpp"
+#include "fluidx/scene/scene.hpp"
+#include "fluidx/solver.hpp"
+
+namespace fx::app {
+
+// Owned copies of the solver's views: safe to read on the UI thread while the solver runs.
+struct ParticleSet {
+    std::string name;
+    int dim = 2;
+    Real radius = 0.01f;
+    std::vector<Real> positions, velocities;
+    std::vector<std::string> scalar_names, scalar_units;
+    std::vector<std::vector<Real>> scalars;
+    std::vector<std::uint8_t> material;
+    std::size_t count() const { return positions.size() / static_cast<std::size_t>(dim); }
+};
+
+struct FieldGrid {
+    std::string name, unit;
+    int dim = 2;
+    std::array<int, 3> n{1, 1, 1};
+    Real h = 1;
+    std::array<Real, 3> origin{};
+    std::vector<Real> data;
+    // Nearest-sample lookup (probes); NaN outside the grid.
+    Real at(const Vec3& p) const;
+};
+
+struct Probe {
+    std::string name;
+    Vec3 position{};
+};
+
+struct Frame {
+    std::uint64_t index = 0;  // frames advanced since the last load/reset
+    int dim = 2;
+    std::string method;
+    Diagnostics diagnostics;
+    std::vector<ParticleSet> particles;
+    std::vector<FieldGrid> fields;
+    std::vector<Shape> solids;
+    std::vector<std::vector<Vec3>> streamlines;
+};
+
+class SimRunner {
+public:
+    SimRunner();
+    ~SimRunner();
+    SimRunner(const SimRunner&) = delete;
+    SimRunner& operator=(const SimRunner&) = delete;
+
+    // Builds the solver on the worker thread (errors show up in error()). Stops playback.
+    void load(const Scene& scene, const std::string& backend = "cpu");
+    void reset();  // rebuild from the loaded scene
+    void play();
+    void pause();
+    void step(int frames = 1);
+    bool playing() const { return playing_; }
+    bool loaded() const;
+
+    // Queue work that needs the solver (checkpoints, exports, recording); runs between frames on the worker.
+    void post(std::function<void(Solver&)> job);
+    // Parameter change; the result arrives in the message log ("applied", "restart required", ...).
+    void set_param(const std::string& key, double value);
+    // Called on the worker after each advanced frame, with the solver (e.g. to record). Replaces any previous hook.
+    void set_frame_hook(std::function<void(Solver&, const Frame&)> hook);
+
+    void set_probes(std::vector<Probe> probes);
+    std::vector<Probe> probes() const;
+    // Streamlines are traced from these seeds after every frame (empty: off).
+    void set_streamline_seeds(std::vector<Vec3> seeds);
+
+    std::shared_ptr<const Frame> latest() const;
+    const Scene& scene() const { return scene_; }  // UI thread only
+    std::string backend() const;
+
+    // Diagnostics per frame and probe samples (columns: time, then "<probe> |u|" and "<probe> <field>").
+    TimeSeries history() const;
+    TimeSeries probe_history() const;
+
+    std::string error() const;
+    std::vector<std::string> take_messages();  // drains the log
+    double last_frame_ms() const { return last_frame_ms_; }
+
+    // Blocks until no command, step or playback is pending (or the timeout passes). For tests and scripted capture.
+    bool wait_idle(double timeout_s = 60);
+
+private:
+    void worker();
+    void rebuild();
+    void publish();
+    void log(std::string msg);
+
+    Scene scene_;  // UI-thread copy
+    mutable std::mutex mu_;
+    std::condition_variable cv_, idle_cv_;
+    std::deque<std::function<void()>> commands_;
+    int pending_steps_ = 0;
+    bool busy_ = false, quit_ = false;
+    std::atomic<bool> playing_{false}, cancel_{false};
+    std::atomic<double> last_frame_ms_{0};
+
+    // Worker-owned (guarded by mu_ where also read by the UI).
+    Scene worker_scene_;
+    std::string backend_ = "cpu";
+    std::unique_ptr<Solver> solver_;
+    std::uint64_t frame_index_ = 0;
+    std::shared_ptr<const Frame> latest_;
+    TimeSeries history_, probe_history_;
+    std::vector<Probe> probes_;
+    std::vector<Vec3> seeds_;
+    std::function<void(Solver&, const Frame&)> hook_;
+    std::string error_;
+    std::vector<std::string> messages_;
+    std::thread thread_;
+};
+
+// Streamline through `seed`, integrated both ways with RK2 at step `h` until the speed vanishes or it leaves the box.
+std::vector<Vec3> trace_streamline(const Solver& s, const Vec3& seed, const Vec3& lo, const Vec3& hi, Real h, int max_steps = 400);
+
+}  // namespace fx::app

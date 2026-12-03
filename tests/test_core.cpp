@@ -8,7 +8,7 @@
 
 using namespace fx;
 
-TEST_CASE("parallel_sum is deterministic across thread counts") {
+TEST_CASE("parallel_sum is deterministic across thread counts", "[threads]") {
     auto f = [](std::size_t i) { return 1.0 / static_cast<double>(i + 1); };
     set_thread_count(1);
     double a = parallel_sum<double>(0, 1'000'000, f);
@@ -18,7 +18,7 @@ TEST_CASE("parallel_sum is deterministic across thread counts") {
     REQUIRE(a == b);  // bit-identical, not approximately equal
 }
 
-TEST_CASE("nested parallel_for does not deadlock") {
+TEST_CASE("nested parallel_for does not deadlock", "[threads]") {
     std::vector<int> hits(64 * 64, 0);
     parallel_for(0, 64, [&](std::size_t i) { parallel_for(0, 64, [&](std::size_t j) { hits[i * 64 + j]++; }, 8); }, 4);
     for (int h : hits) REQUIRE(h == 1);

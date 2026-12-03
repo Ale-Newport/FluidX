@@ -78,6 +78,11 @@ if(FLUIDX_METAL)
   target_compile_definitions(fluidx_core PUBLIC FLUIDX_HAS_METAL=1)
 endif()
 
+# GUI-independent parts of the desktop lab (simulation thread, editor model, recording); unit-tested headless.
+add_library(fluidx_app_core STATIC app/core/sim_runner.cpp)
+target_include_directories(fluidx_app_core PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(fluidx_app_core PUBLIC fluidx_core PRIVATE fx_warnings)
+
 add_executable(fluidx-cli cli/main.cpp)
 target_link_libraries(fluidx-cli PRIVATE fluidx_core fx_warnings)
 set_target_properties(fluidx-cli PROPERTIES OUTPUT_NAME fluidx)
