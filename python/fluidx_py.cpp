@@ -4,7 +4,9 @@
 #include <pybind11/stl.h>
 
 #include <atomic>
+#include <cmath>
 #include <memory>
+#include <mutex>
 
 #include "fluidx/core/parallel.hpp"
 #include "fluidx/io/export.hpp"
@@ -19,7 +21,7 @@ namespace {
 // nlohmann::json <-> Python objects through the json module (scenes are small).
 py::object to_py(const nlohmann::json& j) { return py::module_::import("json").attr("loads")(j.dump()); }
 nlohmann::json from_py(const py::handle& o) {
-    return nlohmann::json::parse(py::module_::import("json").attr("dumps")(o).cast<std::string>());
+    return fx::parse_json_limited(py::module_::import("json").attr("dumps")(o).cast<std::string>(), "scene dict");
 }
 
 py::array_t<float> copy_array(const Real* data, std::vector<py::ssize_t> shape) {
@@ -39,12 +41,14 @@ public:
 
     void advance(py::object dt) {
         double step = dt.is_none() ? scene_.frame_dt : dt.cast<double>();
-        if (!(step > 0)) throw py::value_error("dt must be positive");
-        py::gil_scoped_release release;
+        if (!std::isfinite(step) || step <= 0) throw py::value_error("dt must be a positive, finite number of seconds");
+        py::gil_scoped_release release;  // other Python threads run meanwhile; mu_ keeps them off the solver
+        std::lock_guard lock(mu_);
         solver_->advance(step);
     }
 
     py::dict diagnostics() const {
+        auto lock = lock_solver();
         Diagnostics d = solver_->diagnostics();
         py::dict out;
         for (const auto& [k, v] : d.values) out[py::str(k)] = v;
@@ -59,6 +63,7 @@ public:
     }
 
     py::list particles() const {
+        auto lock = lock_solver();
         py::list out;
         for (const ParticleView& p : solver_->particles()) {
             py::dict d;
@@ -82,6 +87,7 @@ public:
 
     // Fields as arrays indexed [z][y][x] (2D: [y][x]), with grid metadata.
     py::dict fields() const {
+        auto lock = lock_solver();
         py::dict out;
         for (const FieldView& f : solver_->fields()) {
             py::dict d;
@@ -97,6 +103,7 @@ public:
     }
 
     py::list params() const {
+        auto lock = lock_solver();
         py::list out;
         for (const ParamSpec& p : solver_->param_specs()) {
             py::dict d;
@@ -114,6 +121,7 @@ public:
     }
 
     std::string set_param(const std::string& key, double value) {
+        auto lock = lock_solver();
         switch (solver_->set_param(key, value)) {
             case ParamResult::Applied:
                 return "applied";
@@ -127,31 +135,47 @@ public:
     }
 
     py::bytes save_checkpoint() {
+        auto lock = lock_solver();
         StateIO w = StateIO::writer();
         solver_->serialize(w);
         return py::bytes(w.bytes().data(), w.bytes().size());
     }
     void load_checkpoint(const py::bytes& b) {
+        auto lock = lock_solver();
         std::string s = b;
         StateIO r = StateIO::reader(std::vector<char>(s.begin(), s.end()));
         solver_->serialize(r);
     }
 
     py::tuple velocity_at(double x, double y, double z) const {
+        auto lock = lock_solver();
         Vec3 u = solver_->velocity_at(Vec3{static_cast<Real>(x), static_cast<Real>(y), static_cast<Real>(z)});
         return py::make_tuple(u[0], u[1], u[2]);
     }
 
     std::vector<std::string> export_frame(const std::string& dir, int frame, const std::vector<std::string>& formats) const {
+        auto lock = lock_solver();
         return fx::export_frame(*solver_, dir, frame, formats);
     }
 
-    Solver& solver() { return *solver_; }
+    // Runs f(solver) under the lock, for the small accessors bound below.
+    template <class F>
+    auto with_solver(F f) {
+        auto lock = lock_solver();
+        return f(*solver_);
+    }
     const Scene& scene() const { return scene_; }
     void cancel() { cancel_ = true; }
 
 private:
+    // Waits for a running advance() with the GIL released, so that thread can finish; returns holding the lock.
+    std::unique_lock<std::mutex> lock_solver() const {
+        py::gil_scoped_release release;
+        return std::unique_lock<std::mutex>(mu_);
+    }
+
     Scene scene_;
+    mutable std::mutex mu_;
     std::unique_ptr<Solver> solver_;
     std::atomic<bool> cancel_{false};
 };
@@ -218,9 +242,9 @@ PYBIND11_MODULE(_fluidx, m) {
     py::class_<Simulation>(m, "Simulation", "A running solver for one scene.")
         .def(py::init<const Scene&, const std::string&>(), py::arg("scene"), py::arg("backend") = "cpu")
         .def("advance", &Simulation::advance, py::arg("dt") = py::none(), "Advance by dt seconds (default: the scene's frame_dt).")
-        .def_property_readonly("time", [](Simulation& s) { return s.solver().time(); })
-        .def_property_readonly("method", [](Simulation& s) { return s.solver().method(); })
-        .def_property_readonly("dim", [](Simulation& s) { return s.solver().dim(); })
+        .def_property_readonly("time", [](Simulation& s) { return s.with_solver([](Solver& v) { return v.time(); }); })
+        .def_property_readonly("method", [](Simulation& s) { return s.with_solver([](Solver& v) { return v.method(); }); })
+        .def_property_readonly("dim", [](Simulation& s) { return s.with_solver([](Solver& v) { return v.dim(); }); })
         .def_property_readonly("scene", &Simulation::scene)
         .def("diagnostics", &Simulation::diagnostics)
         .def("particles", &Simulation::particles)
@@ -229,10 +253,11 @@ PYBIND11_MODULE(_fluidx, m) {
         .def("set_param", &Simulation::set_param, py::arg("key"), py::arg("value"))
         .def("save_checkpoint", &Simulation::save_checkpoint)
         .def("load_checkpoint", &Simulation::load_checkpoint, py::arg("data"))
-        .def("state_hash", [](Simulation& s) { return s.solver().state_hash(); })
+        .def("state_hash", [](Simulation& s) { return s.with_solver([](Solver& v) { return v.state_hash(); }); })
         .def("velocity_at", &Simulation::velocity_at, py::arg("x"), py::arg("y"), py::arg("z") = 0.0)
         .def("export", &Simulation::export_frame, py::arg("directory"), py::arg("frame"),
              py::arg("formats") = std::vector<std::string>{"csv", "json"})
-        .def("__repr__",
-             [](Simulation& s) { return "<fluidx.Simulation " + s.solver().method() + " t=" + std::to_string(s.solver().time()) + ">"; });
+        .def("__repr__", [](Simulation& s) {
+            return s.with_solver([](Solver& v) { return "<fluidx.Simulation " + v.method() + " t=" + std::to_string(v.time()) + ">"; });
+        });
 }

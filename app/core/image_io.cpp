@@ -121,6 +121,9 @@ AviWriter::~AviWriter() {
 
 void AviWriter::add_frame(const std::vector<std::uint8_t>& jpeg) {
     if (!out_.is_open()) throw std::logic_error("AviWriter: already closed");
+    // Offsets and sizes are 32-bit; many players also stop at 2 GB. Refuse before writing, so close() still works.
+    const std::streamoff after = out_.tellp() + std::streamoff(8 + jpeg.size() + 1) + std::streamoff(16 * (index_.size() + 1) + 8);
+    if (after > kMaxBytes) throw std::length_error("video reached the 2 GB AVI size limit");
     const auto size = static_cast<std::uint32_t>(jpeg.size());
     index_.emplace_back(static_cast<std::uint32_t>(out_.tellp() - movi_), size);
     tag(out_, "00dc");
@@ -151,7 +154,9 @@ void AviWriter::close() {
     patch(out_, kStrhLength, frames);
     patch(out_, kStrhBuffer, max_frame_ + 8);
     patch(out_, kMoviSize, static_cast<std::uint32_t>(movi_end - movi_));
+    const bool ok = static_cast<bool>(out_.flush());
     out_.close();
+    if (!ok || out_.fail()) throw std::runtime_error("video write failed (disk full?)");
 }
 
 }  // namespace fx::app

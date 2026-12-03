@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <numbers>
 #include <sstream>
 
@@ -43,7 +44,8 @@ Vec3 vec(const json& j, const std::string& key, const Vec3& fallback, const std:
     Vec3 r = fallback;
     r[2] = 0;
     for (std::size_t i = 0; i < v.size(); ++i) {
-        if (!v[i].is_number() || !std::isfinite(v[i].get<double>())) fail(where + "." + key, "components must be finite numbers");
+        // 1e30 keeps the value finite once it is converted to single precision.
+        if (!v[i].is_number() || !(std::abs(v[i].get<double>()) <= 1e30)) fail(where + "." + key, "components must be finite numbers");
         r[static_cast<int>(i)] = v[i].get<Real>();
     }
     return r;
@@ -79,11 +81,24 @@ Role parse_role(const std::string& r, const std::string& where) {
     return it->second;
 }
 
-struct MeshCache {
-    std::map<std::string, std::shared_ptr<const TriMesh>> meshes;
+// Imported meshes and their distance fields, shared across parses: the editor re-parses the scene on every edit,
+// and reloading a large mesh each time would make dragging an object stutter. Keyed by path, file size and time,
+// scale and SDF resolution, so an edited file is reloaded.
+// shortcut: entries are never evicted; add an LRU bound if sessions that import many large meshes run out of memory.
+struct MeshEntry {
+    std::shared_ptr<const TriMesh> mesh;
+    std::shared_ptr<const MeshSDF> sdf;
 };
+struct MeshCache {
+    std::mutex mu;
+    std::map<std::string, MeshEntry> entries;
+};
+MeshCache& mesh_cache() {
+    static MeshCache cache;
+    return cache;
+}
 
-Shape parse_shape(const json& o, const std::string& where, const std::string& base_dir, MeshCache& cache, int dim) {
+Shape parse_shape(const json& o, const std::string& where, const std::string& base_dir, int dim) {
     std::string kind = str(o, "shape", "box", where);
     Vec3 center = vec(o, "center", Vec3{}, where);
     if (kind == "box") {
@@ -127,28 +142,38 @@ Shape parse_shape(const json& o, const std::string& where, const std::string& ba
         if (path.empty()) fail(where + ".path", "mesh needs a file path");
         std::filesystem::path p(path);
         if (p.is_relative()) p = std::filesystem::path(base_dir) / p;
-        std::string key = p.lexically_normal().string();
-        std::shared_ptr<const TriMesh> mesh;
-        double size = num(o, "size", 1, where, 1e-6, 1e6);
-        if (auto it = cache.meshes.find(key + "#" + std::to_string(size)); it != cache.meshes.end())
-            mesh = it->second;
-        else {
+        const std::string file = p.lexically_normal().string();
+        const double size = num(o, "size", 1, where, 1e-6, 1e6);
+        const int sdf_res = static_cast<int>(num(o, "sdf_resolution", 64, where, 8, 256));
+        std::error_code ec;
+        const auto bytes = std::filesystem::file_size(file, ec);
+        const auto mtime = static_cast<long long>(std::filesystem::last_write_time(file, ec).time_since_epoch().count());
+        const std::string key =
+            file + "#" + std::to_string(bytes) + "#" + std::to_string(mtime) + "#" + std::to_string(size) + "#" + std::to_string(sdf_res);
+        MeshEntry entry;
+        {
+            std::lock_guard lock(mesh_cache().mu);
+            if (auto it = mesh_cache().entries.find(key); it != mesh_cache().entries.end()) entry = it->second;
+        }
+        if (!entry.mesh) {
             TriMesh m;
             try {
-                m = load_mesh(key);
+                m = load_mesh(file);
             } catch (const std::exception& e) {
                 fail(where + ".path", e.what());
             }
             m.normalize(static_cast<Real>(size));
-            mesh = std::make_shared<TriMesh>(std::move(m));
-            cache.meshes[key + "#" + std::to_string(size)] = mesh;
+            entry.mesh = std::make_shared<TriMesh>(std::move(m));
+            entry.sdf = build_mesh_sdf(*entry.mesh, sdf_res);
+            std::lock_guard lock(mesh_cache().mu);
+            mesh_cache().entries[key] = entry;
         }
         Shape s;
         s.kind = ShapeKind::Mesh;
         s.position = center;
         s.rotation = rotation(o, where);
-        s.mesh = mesh;
-        s.mesh_sdf = build_mesh_sdf(*mesh, static_cast<int>(num(o, "sdf_resolution", 64, where, 8, 256)));
+        s.mesh = entry.mesh;
+        s.mesh_sdf = entry.sdf;
         return s;
     }
     if (kind == "terrain") {
@@ -248,7 +273,6 @@ Scene parse_scene(const json& j, const std::string& base_dir) {
             fail("solver.resolution", "too fine for the domain size (over 20000 cells per axis)");
     }
 
-    MeshCache cache;
     if (j.contains("objects")) {
         if (!j["objects"].is_array()) fail("objects", "expected a list");
         if (j["objects"].size() > 10000) fail("objects", "more than 10000 objects");
@@ -265,7 +289,7 @@ Scene parse_scene(const json& j, const std::string& base_dir) {
             } catch (const std::exception& e) {
                 fail(where + ".material", e.what());
             }
-            so.shape = parse_shape(o, where, base_dir, cache, st.dim);
+            so.shape = parse_shape(o, where, base_dir, st.dim);
             if (o.contains("shape") && o["shape"] == "mesh") so.mesh_path = str(o, "path", "", where);
             so.velocity = vec(o, "velocity", Vec3{}, where);
             so.angular_velocity = vec(o, "angular_velocity", Vec3{}, where);
@@ -284,14 +308,25 @@ json read_scene_json(const std::string& path) {
     auto size = std::filesystem::file_size(path, ec);
     if (ec) throw std::runtime_error("scene: cannot open " + std::filesystem::path(path).filename().string());
     if (size > (64u << 20)) throw std::runtime_error("scene: file larger than 64 MiB");
-    std::ifstream in(path);
-    json j;
+    std::ifstream in(path, std::ios::binary);
+    std::string text(static_cast<std::size_t>(size), '\0');
+    if (!in.read(text.data(), static_cast<std::streamsize>(size)))
+        throw std::runtime_error("scene: cannot read " + std::filesystem::path(path).filename().string());
+    return parse_json_limited(text, "scene");
+}
+
+json parse_json_limited(const std::string& text, const std::string& what) {
+    constexpr int kMaxDepth = 64;
     try {
-        j = json::parse(in);
+        return json::parse(text, [](int depth, json::parse_event_t, json&) {
+            if (depth > kMaxDepth) throw std::runtime_error("nested more than 64 levels deep");
+            return true;
+        });
     } catch (const json::parse_error& e) {
-        throw std::runtime_error(std::string("scene: invalid JSON: ") + e.what());
+        throw std::runtime_error(what + ": invalid JSON: " + e.what());
+    } catch (const std::runtime_error& e) {
+        throw std::runtime_error(what + ": invalid JSON: " + e.what());
     }
-    return j;
 }
 
 Scene load_scene(const std::string& path) { return parse_scene(read_scene_json(path), std::filesystem::path(path).parent_path().string()); }
@@ -303,7 +338,12 @@ void write_scene_json(const json& j, const std::string& path) {
         std::ofstream out(tmp);
         if (!out) throw std::runtime_error("cannot write " + target.filename().string());
         out << j.dump(2) << '\n';
-        if (!out) throw std::runtime_error("write failed for " + target.filename().string());
+        out.close();  // the final flush can fail (disk full): check after it, before replacing the good file
+        if (out.fail()) {
+            std::error_code ec;
+            std::filesystem::remove(tmp, ec);
+            throw std::runtime_error("write failed for " + target.filename().string());
+        }
     }
     std::filesystem::rename(tmp, target);
 }

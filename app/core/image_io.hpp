@@ -23,6 +23,7 @@ public:
     void add_frame(const std::vector<std::uint8_t>& jpeg);
     void close();  // writes the index and the final sizes
     int frames() const { return static_cast<int>(index_.size()); }
+    static constexpr std::streamoff kMaxBytes = 2'000'000'000;  // add_frame throws std::length_error beyond this
 
 private:
     std::ofstream out_;

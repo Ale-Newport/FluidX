@@ -1,5 +1,8 @@
 #include "app/core/recording.hpp"
 
+#include "fluidx/scene/scene.hpp"
+
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -10,7 +13,6 @@ namespace fx::app {
 namespace {
 
 constexpr char kMagic[8] = {'F', 'X', 'R', 'E', 'C', '\0', '\1', '\n'};
-constexpr std::uint64_t kMaxBlob = std::uint64_t(1) << 34;  // 16 GiB: anything larger is a corrupt length
 
 void put_u64(std::ostream& out, std::uint64_t v) {
     char b[8];
@@ -54,7 +56,12 @@ void save_recording(const std::string& path, const Recording& r) {
             put_u64(out, blob.size());
             out.write(blob.data(), static_cast<std::streamsize>(blob.size()));
         }
-        if (!out.flush()) throw std::runtime_error("cannot write " + path);
+        if (!out.flush()) {
+            out.close();
+            std::error_code ec;
+            std::filesystem::remove(tmp, ec);
+            throw std::runtime_error("cannot write " + path);
+        }
     }
     std::error_code ec;
     std::filesystem::rename(tmp, path, ec);
@@ -67,16 +74,24 @@ void save_recording(const std::string& path, const Recording& r) {
 Recording load_recording(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) throw std::runtime_error("cannot open " + path);
+    std::error_code ec;
+    const std::uint64_t file_size = std::filesystem::file_size(path, ec);
+    if (ec) throw std::runtime_error("cannot open " + path);
+    // A length larger than what is left of the file is corruption: refuse it before allocating.
+    auto check_length = [&](std::uint64_t n) {
+        const auto pos = static_cast<std::uint64_t>(std::max<std::streamoff>(in.tellg(), 0));
+        if (n > file_size - std::min(pos, file_size)) throw std::runtime_error("replay file truncated or corrupt");
+    };
     char magic[8];
     if (!in.read(magic, 8) || std::memcmp(magic, kMagic, 8) != 0) throw std::runtime_error(path + " is not a FluidX replay file");
     const std::uint64_t n = get_u64(in);
-    if (n > kMaxBlob) throw std::runtime_error("replay file corrupt");
+    check_length(n);
     std::string header(n, '\0');
     if (!in.read(header.data(), static_cast<std::streamsize>(n))) throw std::runtime_error("replay file truncated");
 
     Recording r;
     try {
-        nlohmann::json h = nlohmann::json::parse(header);
+        nlohmann::json h = parse_json_limited(header, "replay header");
         if (h.value("format", std::string()) != "fluidx-replay") throw std::runtime_error("not a replay header");
         if (h.value("version", 0) != 1) throw std::runtime_error("unsupported replay version");
         r.scene = h.at("scene");
@@ -91,7 +106,7 @@ Recording load_recording(const std::string& path) {
     const std::uint64_t count = get_u64(in);
     for (std::uint64_t i = 0; i < count; ++i) {
         const std::uint64_t frame = get_u64(in), size = get_u64(in);
-        if (size > kMaxBlob) throw std::runtime_error("replay file corrupt");
+        check_length(size);
         std::vector<char> blob(size);
         if (!in.read(blob.data(), static_cast<std::streamsize>(size))) throw std::runtime_error("replay file truncated");
         r.checkpoints.emplace_back(frame, std::move(blob));

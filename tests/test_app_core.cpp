@@ -259,6 +259,12 @@ TEST_CASE("A recorded run with a parameter change replays to the same state", "[
     SimRunner replay;
     replay.load(s);
     replay.schedule_params(events);
+    std::vector<char> start;
+    replay.post([&](Solver& solver) {
+        StateIO w = StateIO::writer();
+        solver.serialize(w);
+        start = w.bytes();
+    });
     replay.step(8);
     REQUIRE(replay.wait_idle(600));
     CHECK(hash_now(replay) == expected);
@@ -268,6 +274,12 @@ TEST_CASE("A recorded run with a parameter change replays to the same state", "[
     REQUIRE(replay.wait_idle(600));
     CHECK(replay.latest()->index == 4);
     replay.step(4);
+    REQUIRE(replay.wait_idle(600));
+    CHECK(hash_now(replay) == expected);
+
+    // Seeking back past the change: the parameter returns to its value at frame 0, then changes again at frame 4.
+    replay.restore(start, 0);
+    replay.step(8);
     REQUIRE(replay.wait_idle(600));
     CHECK(hash_now(replay) == expected);
 

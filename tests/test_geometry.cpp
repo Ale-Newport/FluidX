@@ -1,8 +1,12 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <filesystem>
+#include <fstream>
 #include <numbers>
 
+#include "fluidx/geometry/mesh.hpp"
 #include "fluidx/geometry/shape.hpp"
 
 using namespace fx;
@@ -42,6 +46,22 @@ TEST_CASE("OBJ parser validates input") {
     TriMesh m = parse_obj("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n");
     REQUIRE(m.triangles.size() == 2);
     REQUIRE_THROWS(parse_stl("garbage"));
+}
+
+TEST_CASE("glTF buffers may not point outside the model folder") {
+    // cgltf percent-decodes buffer URIs, so an encoded "../" must be refused like a plain one.
+    const auto dir = std::filesystem::temp_directory_path() / "fluidx_gltf_uri";
+    std::filesystem::create_directories(dir);
+    for (const char* uri : {"../secret.bin", "%2e%2e/secret.bin", "%2fetc%2fpasswd"}) {
+        const auto path = dir / "model.gltf";
+        {
+            std::ofstream f(path);
+            f << R"({"asset": {"version": "2.0"}, "buffers": [{"uri": ")" << uri << R"(", "byteLength": 36}]})";
+        }
+        INFO(uri);
+        REQUIRE_THROWS_WITH(load_mesh(path.string()), Catch::Matchers::ContainsSubstring("outside the model folder"));
+    }
+    std::filesystem::remove_all(dir);
 }
 
 TEST_CASE("Mesh SDF of a closed cube matches the analytic box") {

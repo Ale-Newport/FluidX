@@ -161,6 +161,7 @@ void Lab::apply_document(bool keep_camera) {
         log(e.what());
         return;
     }
+    stop_recording(true);  // keep what was recorded so far; a replay always covers one run from frame 0
     runner_.load(s, backend_);
     applied_revision_ = doc_.revision();
     restart_replay();
@@ -174,9 +175,11 @@ void Lab::apply_document(bool keep_camera) {
 }
 
 void Lab::reset_simulation() {
-    if (doc_.revision() != applied_revision_) {
+    // A replay restarts from the recorded scene: the runner's copy carries the parameter changes it replayed.
+    if (doc_.revision() != applied_revision_ || replay_) {
         apply_document(true);
     } else {
+        stop_recording(true);
         runner_.reset();
         restart_replay();
     }
