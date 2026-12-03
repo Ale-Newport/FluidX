@@ -199,8 +199,8 @@ PYBIND11_MODULE(_fluidx, m) {
         .def_static(
             "load", [](const std::string& path) { return load_scene(path); }, py::arg("path"))
         .def_static(
-            "from_dict", [](const py::dict& d, const std::string& base_dir) { return parse_scene(from_py(d), base_dir); },
-            py::arg("data"), py::arg("base_dir") = ".")
+            "from_dict", [](const py::dict& d, const std::string& base_dir) { return parse_scene(from_py(d), base_dir); }, py::arg("data"),
+            py::arg("base_dir") = ".")
         .def_static(
             "read_dict", [](const std::string& path) { return to_py(read_scene_json(path)); }, py::arg("path"),
             "The raw JSON document of a scene file, for editing before from_dict().")
@@ -233,5 +233,6 @@ PYBIND11_MODULE(_fluidx, m) {
         .def("velocity_at", &Simulation::velocity_at, py::arg("x"), py::arg("y"), py::arg("z") = 0.0)
         .def("export", &Simulation::export_frame, py::arg("directory"), py::arg("frame"),
              py::arg("formats") = std::vector<std::string>{"csv", "json"})
-        .def("__repr__", [](Simulation& s) { return "<fluidx.Simulation " + s.solver().method() + " t=" + std::to_string(s.solver().time()) + ">"; });
+        .def("__repr__",
+             [](Simulation& s) { return "<fluidx.Simulation " + s.solver().method() + " t=" + std::to_string(s.solver().time()) + ">"; });
 }
