@@ -4,6 +4,7 @@
 #include <filesystem>
 
 #include "fluidx/scene/scene.hpp"
+#include "fluidx/solvers/solvers.hpp"
 
 using namespace fx;
 using Catch::Matchers::ContainsSubstring;
@@ -30,6 +31,22 @@ TEST_CASE("Scene parsing reports the offending field") {
     j = minimal();
     j["format"] = "other";
     REQUIRE_THROWS(parse_scene(j));
+}
+
+TEST_CASE("Every bundled scene parses and builds its solver") {
+    const std::filesystem::path dir = std::filesystem::path(FLUIDX_SOURCE_DIR) / "scenes";
+    int count = 0;
+    for (const auto& e : std::filesystem::directory_iterator(dir)) {
+        if (e.path().extension() != ".json") continue;
+        INFO(e.path().filename().string());
+        Scene s = load_scene(e.path().string());
+        REQUIRE(!s.info.description.empty());
+        REQUIRE(!s.info.expected.empty());
+        auto solver = make_solver(s.solver, s.setup, "cpu");
+        REQUIRE(solver != nullptr);
+        ++count;
+    }
+    REQUIRE(count > 0);
 }
 
 TEST_CASE("Scene save is atomic and round-trips") {
