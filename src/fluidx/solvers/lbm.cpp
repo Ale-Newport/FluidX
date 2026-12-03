@@ -166,8 +166,8 @@ public:
                     {"lattice Mach number", umax * std::sqrt(3.0)},
                     {"relaxation time tau", lat_.tau0},
                     {"time step [s]", dt_}};
-        double L = reference_length();
-        if (inflow_ != 0) d.values.push_back({"Reynolds number", std::abs(inflow_) * L / nu_});
+        double len = reference_length();
+        if (inflow_ != 0) d.values.push_back({"Reynolds number", std::abs(inflow_) * len / nu_});
         if (!bodies_.empty()) {
             const Body& b = bodies_[static_cast<std::size_t>(std::clamp<int>(reference_body_, 0, static_cast<int>(bodies_.size()) - 1))];
             double q = 0.5 * rho_phys_ * inflow_ * inflow_ * reference_area();  // dynamic pressure x reference area
@@ -177,7 +177,7 @@ public:
             if (q > 0) {
                 d.values.push_back({"drag coefficient", drag / q});
                 d.values.push_back({"lift coefficient", lift / q});
-                auto [mean_cd, mean_cl, st] = shedding(q, L);
+                auto [mean_cd, mean_cl, st] = shedding(q, len);
                 d.values.push_back({"mean drag coefficient", mean_cd});
                 d.values.push_back({"mean lift coefficient", mean_cl});
                 d.values.push_back({"Strouhal number", st});
@@ -441,7 +441,7 @@ private:
 
     // Mean drag and lift coefficients over the second half of the record, and the Strouhal number from the
     // dominant frequency of the lift there (Hann-windowed DFT scan; 0 until three periods are recorded).
-    std::tuple<double, double, double> shedding(double q, double L) const {
+    std::tuple<double, double, double> shedding(double q, double len) const {
         if (history_.size() < 64)
             return {history_.empty() ? 0 : history_.back().drag / q, history_.empty() ? 0 : history_.back().lift / q, 0};
         const std::size_t half = history_.size() / 2, n = history_.size() - half;
@@ -466,7 +466,7 @@ private:
         const double T = history_.back().t - history_[half].t, ts = T / static_cast<double>(m);
         if (!(T > 0) || rms / q < 1e-3) return {mean_drag / q, mean_lift / q, 0};
         double best = 0, fbest = 0;
-        const double fmax = std::min(0.5 / ts, 3 * std::abs(inflow_) / L);  // St up to 3
+        const double fmax = std::min(0.5 / ts, 3 * std::abs(inflow_) / len);  // St up to 3
         for (double f = 3 / T; f <= fmax; f += 0.25 / T) {
             double re = 0, im = 0;
             for (std::size_t k = 0; k < m; ++k) {
@@ -479,7 +479,7 @@ private:
                 fbest = f;
             }
         }
-        return {mean_drag / q, mean_lift / q, fbest * L / std::abs(inflow_)};
+        return {mean_drag / q, mean_lift / q, fbest * len / std::abs(inflow_)};
     }
 
     // Passive dye, once per frame: emitters hold it at 1; semi-Lagrangian advection over `steps` lattice steps
