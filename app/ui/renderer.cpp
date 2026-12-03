@@ -396,6 +396,11 @@ void Renderer::init() {
     for (GLuint* t : texs) glGenTextures(1, t);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    // The 2D field shader always has its mask sampler bound; give it storage until a scene supplies a mask.
+    const float zero = 0;
+    glBindTexture(GL_TEXTURE_2D, t_mask_);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, 1, 1, 0, GL_RED, GL_FLOAT, &zero);
+    tex_params(GL_TEXTURE_2D, GL_NEAREST, GL_CLAMP_TO_EDGE);
 }
 
 void Renderer::ensure_target(int w, int h) {
