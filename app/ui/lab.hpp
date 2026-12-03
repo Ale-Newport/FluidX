@@ -74,6 +74,13 @@ private:
     void guard_unsaved(std::function<void()> action);
     void edit_menu();
     void edit_shortcuts();
+    // measure.cpp
+    void probes_panel();
+    bool measure_input(const Vec2& mouse_px, int pw, int ph, bool hovered);  // true: a probe or seed was placed
+    void draw_measure(const Vec2& origin, int pw, int ph, float scale);
+    void set_probes(std::vector<Probe> probes);
+    void set_seeds(std::vector<Vec3> seeds);
+    void apply_measure_defaults();  // probes and streamline seeds suggested by the scene
     // panels.cpp
     void scene_panel();
     void simulation_panel();
@@ -113,6 +120,12 @@ private:
     bool save_as_popup_ = false, prefab_popup_ = false, confirm_discard_ = false;
     char path_buf_[1024] = {};
     std::function<void()> pending_action_;
+
+    // Measurement tools.
+    std::vector<Probe> probes_;
+    std::vector<Vec3> seeds_;
+    int measure_tool_ = 0, next_probe_ = 1;  // tool: 0 off, 1 place probes, 2 seed streamlines
+    std::string probe_quantity_ = "|u| [m/s]";
 
     std::deque<std::string> log_;
     std::set<std::string> chart_columns_;

@@ -6,7 +6,7 @@
   "complexity": "basic",
   "hardware": "laptop",
   "description": "The Schafer-Turek 2D-2 benchmark: a cylinder of diameter 0.1 m in a 2.2 x 0.41 m channel with a parabolic inflow of mean speed 1 m/s and viscosity 1e-3 m^2/s (Re = 100). The wake becomes unstable and sheds a von Karman vortex street.",
-  "instructions": "Colour by vorticity. Watch 'Strouhal number' and 'drag coefficient' in the charts; dye streaks are injected upstream. Lower 'inflow' below 0.4 m/s (Re < 40) and the wake stays steady.",
+  "instructions": "Colour by vorticity. Watch 'Strouhal number' and 'drag coefficient' in the charts; dye streaks are injected upstream. Lower 'inflow' below 0.4 m/s (Re < 40) and the wake stays steady. The probe P1 in the wake (Probes tab) sees the speed oscillate at twice the shedding frequency: one vortex from each side per period.",
   "expected": "Shedding starts after about 3 s; the Strouhal number settles near 0.30 and the drag coefficient oscillates with a maximum near 3.2-3.3 (reference: St 0.295-0.305, Cd max 3.22-3.24).",
   "assumptions": ["Incompressible flow approximated at lattice Mach 0.09", "No-slip channel walls", "Velocity inlet and constant-pressure outlet"],
   "references": ["Schafer, M. & Turek, S. (1996). Benchmark computations of laminar flow around a cylinder. Notes Numer. Fluid Mech. 52.", "Bouzidi, M., Firdaouss, M. & Lallemand, P. (2001). Momentum transfer of a Boltzmann-lattice fluid with boundaries. Phys. Fluids 13(11)."],
@@ -19,5 +19,6 @@
     {"name": "cylinder", "role": "obstacle", "shape": "sphere", "center": [0.2, 0.2], "radius": 0.05},
     {"name": "dye upper", "role": "emitter", "material": "air", "shape": "box", "center": [0.06, 0.24], "size": [0.01, 0.01]},
     {"name": "dye lower", "role": "emitter", "material": "air", "shape": "box", "center": [0.06, 0.16], "size": [0.01, 0.01]}
-  ]
+  ],
+  "display": {"probes": [[0.5, 0.2]]}
 }

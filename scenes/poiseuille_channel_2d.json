@@ -6,7 +6,7 @@
   "complexity": "basic",
   "hardware": "laptop",
   "description": "Air enters a 10 cm channel with a uniform velocity. The no-slip walls slow the fluid next to them, the boundary layers grow and meet, and downstream the profile becomes the parabola of plane Poiseuille flow.",
-  "instructions": "Show 'speed': near the inlet the core is flat and fast at the walls' expense; downstream the colour bands settle into the parabolic profile. Raise the viscosity and Reset: the profile develops sooner (the entrance length scales with 1/viscosity).",
+  "instructions": "Show 'speed'. The probes sit on the centreline at 0.05, 0.3 and 0.9 m: in the Probes tab the one near the inlet stays below the developed value while the others settle near 0.075 m/s (1.5 times the inflow). Seed streamlines to see them run parallel once the flow is developed. Raise the viscosity and Reset: the profile develops sooner.",
   "expected": "Downstream of about 0.25 m (entrance length ~ 0.05 Re H with Re = 50) the centreline speed approaches 1.5 times the mean inflow, 0.075 m/s, and the profile is the parabola u(y) = 6 U y (H - y) / H^2: within about 2 % between 0.3 and 0.6 m. Close to the outlet the weakly compressible lattice gas speeds up by a few percent.",
   "assumptions": [
     "Incompressible laminar flow (Mach number below 0.1 in lattice units)",
@@ -53,6 +53,20 @@
     "range": [
       0,
       0.08
+    ],
+    "probes": [
+      [
+        0.05,
+        0.05
+      ],
+      [
+        0.3,
+        0.05
+      ],
+      [
+        0.9,
+        0.05
+      ]
     ]
   }
 }

@@ -84,7 +84,7 @@ public:
 
     void set_probes(std::vector<Probe> probes);
     std::vector<Probe> probes() const;
-    // Streamlines are traced from these seeds after every frame (empty: off).
+    // Streamlines are traced from these seeds after every frame and right away (empty: off).
     void set_streamline_seeds(std::vector<Vec3> seeds);
 
     std::shared_ptr<const Frame> latest() const;
@@ -106,6 +106,7 @@ private:
     void worker();
     void rebuild();
     void publish();
+    std::vector<std::vector<Vec3>> trace_streamlines(const std::vector<Vec3>& seeds) const;
     void log(std::string msg);
 
     Scene scene_;  // UI-thread copy

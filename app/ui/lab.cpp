@@ -150,6 +150,7 @@ void Lab::apply_document(bool keep_camera) {
     if (!keep_camera) {
         fit_pending_ = true;
         apply_display_defaults();
+        apply_measure_defaults();
     }
     ranged_frame_ = ~0ull;
     glfwSetWindowTitle(window_, ("FluidX - " + s.info.name).c_str());
@@ -328,6 +329,10 @@ void Lab::frame() {
         if (ImGui::BeginTabBar("analysis")) {
             if (ImGui::BeginTabItem("Charts")) {
                 charts_panel();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Probes")) {
+                probes_panel();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Log")) {
@@ -536,6 +541,7 @@ void Lab::viewport() {
     bool hovered = ImGui::IsItemHovered();
     viewport_input({pos.x, pos.y}, w, h, hovered);
     draw_selection({pos.x, pos.y}, pw, ph, scale);
+    draw_measure({pos.x, pos.y}, pw, ph, scale);
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
     if (f->dim == 2) {  // scale bar
@@ -573,7 +579,7 @@ void Lab::viewport_input(const Vec2& origin, int w, int h, bool hovered) {
         !ImGui::IsMouseDown(ImGuiMouseButton_Middle))
         dragging = false;
     Vec2 d{io.MouseDelta.x * scale, io.MouseDelta.y * scale};
-    if (editor_input(mouse, pw, ph, hovered)) {
+    if (measure_input(mouse, pw, ph, hovered) || editor_input(mouse, pw, ph, hovered)) {
         dragging = false;
         return;
     }
