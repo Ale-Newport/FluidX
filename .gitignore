@@ -1,0 +1,41 @@
+# Build output
+/build/
+/build-*/
+/out/
+/dist/
+*.o
+*.a
+*.so
+*.dylib
+*.pyd
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Local tooling / environments
+/.venv/
+.cache/
+compile_commands.json
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Local-only notes, agent configuration and drafts (never published)
+/.local/
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.cursor/
+.aider*
+.codex/
+LAUNCH*.md
+launch/
+docs/launch/
+
+# Simulation artefacts
+*.fxrec
+/recordings/
+/captures/

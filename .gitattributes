@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.gif binary
+*.jpg binary
+*.stl binary
+*.glb binary
+*.ico binary
+*.icns binary
+third_party/** linguist-vendored
+docs/** linguist-documentation
