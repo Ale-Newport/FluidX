@@ -162,3 +162,27 @@ TEST_CASE("Seeding keeps particles off the walls when the seed lattice lands on 
     // Free fall for 0.02 s gives (g t)^2 / 2 = 0.019 J/kg; a wall overlap used to explode to ~2.5 J/kg.
     CHECK(solver->diagnostics().value("kinetic energy [J]") < 0.1 * mass);
 }
+
+TEST_CASE("Fluid drawn over an obstacle is not seeded inside it, whatever the object order", "[sph]") {
+    for (bool obstacle_first : {false, true}) {
+        SceneSetup s;
+        s.dim = 2;
+        s.resolution = 0.02f;
+        s.domain_min = {0, 0, 0};
+        s.domain_max = {1, 1, 0};
+        SceneObject w;
+        w.name = "water";
+        w.role = Role::Fluid;
+        w.shape = make_box(Vec3{0.3f, 0.3f, 0}, Vec3{0.5f, 0.5f, 0});
+        SceneObject b;
+        b.name = "block";
+        b.role = Role::Obstacle;
+        b.shape = make_box(Vec3{0.45f, 0.3f, 0}, Vec3{0.2f, 0.2f, 0});  // overlaps the right half of the water
+        s.objects = obstacle_first ? std::vector<SceneObject>{b, w} : std::vector<SceneObject>{w, b};
+        auto solver = make_sph(s);
+        auto pv = solver->particles().front();
+        REQUIRE(pv.count > 0);
+        for (std::size_t i = 0; i < pv.count; ++i)
+            REQUIRE(b.shape.sdf(Vec2{pv.positions[2 * i], pv.positions[2 * i + 1]}) > 0);  // 2D: stride 2
+    }
+}
