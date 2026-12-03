@@ -57,8 +57,10 @@ TEST_CASE("MPM elastic block falls freely, then rebounds", "[mpm][validation]") 
     for (int f = 0; f < 60; ++f) {
         solver->advance(1.0 / 60);
         double y = heights(*solver).first;
-        if (f < 30) lowest = std::min(lowest, y);
-        else after = std::max(after, y);
+        if (f < 30)
+            lowest = std::min(lowest, y);
+        else
+            after = std::max(after, y);
     }
     INFO("lowest " << lowest << " m, highest after impact " << after << " m");
     REQUIRE(lowest < 0.15);

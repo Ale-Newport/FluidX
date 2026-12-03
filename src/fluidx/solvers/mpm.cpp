@@ -142,8 +142,8 @@ public:
     void advance(double frame_dt) override {
         auto t0 = Clock::now();
         timings_.assign(3, {"", 0.0});
-        substeps_ = run_substeps(frame_dt, [&] { return stable_dt(); }, [&](double dt) { step(static_cast<Real>(dt)); }, cancel_,
-                                 last_dt_, &warnings_);
+        substeps_ = run_substeps(
+            frame_dt, [&] { return stable_dt(); }, [&](double dt) { step(static_cast<Real>(dt)); }, cancel_, last_dt_, &warnings_);
         timings_.push_back({"total", ms_since(t0)});
     }
 

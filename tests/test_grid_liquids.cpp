@@ -53,10 +53,17 @@ TEST_CASE("Dam break keeps the liquid's volume", "[flip][eulerian][validation]")
     for (const char* type : {"flip", "eulerian"}) {
         SceneSetup s = column(0.3f, 0.6f, 0.02f);
         auto solver = make_solver(type, s);
-        for (int f = 0; f < 240; ++f) solver->advance(1.0 / 60);
+        // The area counts liquid cells, so splashes make it flicker: average over the last second. Whole-cell counting
+        // also misplaces the free surface by up to half a cell across the 1.6 m tank (+-0.016 m^2), which bounds the
+        // tolerance; without FLIP's drift correction the area drops to ~0.13 m^2, far outside it.
+        double area = 0;
+        for (int f = 0; f < 240; ++f) {
+            solver->advance(1.0 / 60);
+            if (f >= 180) area += solver->diagnostics().value("liquid area [m^2]") / 60;
+        }
         auto d = solver->diagnostics();
-        INFO(type << " area " << d.value("liquid area [m^2]"));
-        REQUIRE(d.value("liquid area [m^2]") == Catch::Approx(0.18).epsilon(0.05));
+        INFO(type << " mean area over the last second " << area);
+        REQUIRE(area == Catch::Approx(0.18).margin(0.5 * 0.02 * 1.6 + 0.005));
         REQUIRE(d.value("divergence residual [1/s]") < 1e-3);
     }
 }
