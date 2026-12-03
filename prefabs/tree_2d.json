@@ -1,0 +1,32 @@
+{
+  "format": "fluidx-prefab",
+  "version": 1,
+  "name": "Tree (2D, burns)",
+  "objects": [
+    {
+      "name": "trunk",
+      "role": "fuel",
+      "material": "wood",
+      "shape": "box",
+      "center": [
+        0,
+        0.15
+      ],
+      "size": [
+        0.06,
+        0.3
+      ]
+    },
+    {
+      "name": "crown",
+      "role": "fuel",
+      "material": "wood",
+      "shape": "sphere",
+      "center": [
+        0,
+        0.38
+      ],
+      "radius": 0.12
+    }
+  ]
+}

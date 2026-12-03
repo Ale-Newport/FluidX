@@ -1,0 +1,45 @@
+{
+  "format": "fluidx-prefab",
+  "version": 1,
+  "name": "House (2D)",
+  "objects": [
+    {
+      "name": "house walls",
+      "role": "obstacle",
+      "material": "concrete",
+      "shape": "box",
+      "center": [
+        0,
+        0.15
+      ],
+      "size": [
+        0.4,
+        0.3
+      ]
+    },
+    {
+      "name": "house roof",
+      "role": "obstacle",
+      "material": "wood",
+      "shape": "polygon",
+      "center": [
+        0,
+        0
+      ],
+      "points": [
+        [
+          -0.24,
+          0.3
+        ],
+        [
+          0.24,
+          0.3
+        ],
+        [
+          0,
+          0.46
+        ]
+      ]
+    }
+  ]
+}

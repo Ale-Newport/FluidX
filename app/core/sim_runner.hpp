@@ -12,6 +12,7 @@
 #include <thread>
 #include <vector>
 
+#include "app/core/recording.hpp"
 #include "fluidx/io/export.hpp"
 #include "fluidx/scene/scene.hpp"
 #include "fluidx/solver.hpp"
@@ -82,6 +83,13 @@ public:
     // Called on the worker after each advanced frame, with the solver (e.g. to record). Replaces any previous hook.
     void set_frame_hook(std::function<void(Solver&, const Frame&)> hook);
 
+    // Replay support. Parameter changes applied since the last load/reset, with the frame they preceded.
+    std::vector<ParamEvent> applied_params() const;
+    // Applies these changes, each right before the frame it names is advanced. Queued: call after load().
+    void schedule_params(std::vector<ParamEvent> events);
+    // Restores a checkpoint taken at `frame`, then re-applies the scheduled changes up to that frame.
+    void restore(std::vector<char> checkpoint, std::uint64_t frame);
+
     void set_probes(std::vector<Probe> probes);
     std::vector<Probe> probes() const;
     // Streamlines are traced from these seeds after every frame and right away (empty: off).
@@ -108,6 +116,7 @@ private:
     void publish();
     std::vector<std::vector<Vec3>> trace_streamlines(const std::vector<Vec3>& seeds) const;
     void log(std::string msg);
+    void apply_param(const std::string& key, double value);  // worker thread
 
     Scene scene_;  // UI-thread copy
     mutable std::mutex mu_;
@@ -127,6 +136,8 @@ private:
     TimeSeries history_, probe_history_;
     std::vector<Probe> probes_;
     std::vector<Vec3> seeds_;
+    std::vector<ParamEvent> applied_, scheduled_;
+    std::size_t next_scheduled_ = 0;
     std::function<void(Solver&, const Frame&)> hook_;
     std::string error_;
     std::vector<std::string> messages_;

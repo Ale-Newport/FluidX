@@ -1,7 +1,7 @@
 {
   "format": "fluidx-scene",
   "version": 1,
-  "name": "Sod shock tube",
+  "name": "Sod shock tube (2D)",
   "category": "Compressible",
   "complexity": "basic",
   "hardware": "laptop",

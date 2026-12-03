@@ -10,13 +10,11 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
 
-#include "app/core/image_io.hpp"
 #include "app/ui/lab.hpp"
 
 namespace {
@@ -28,10 +26,12 @@ Usage: fluidx-lab [scene.json] [options]
   --play          start running immediately
   --scenes DIR    folder shown in the experiment gallery
   --size WxH      initial window size in points (default 1600x960)
+  --output DIR    where screenshots, videos, exports and replays go (default ~/FluidX)
 
 Scripted capture (documentation, smoke tests):
   --frames N      advance N frames after opening the scene
   --screenshot F  then save the whole window as a PNG
+  --record-video F  record those frames of the window as an MJPEG AVI
   --quit          then exit
 )";
 
@@ -80,7 +80,7 @@ void style() {
 int main(int argc, char** argv) {
     fx::app::LabOptions opt;
     int width = 1600, height = 960, script_frames = 0;
-    std::string screenshot;
+    std::string screenshot, video;
     bool quit_after = false;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -102,6 +102,10 @@ int main(int argc, char** argv) {
             script_frames = std::max(0, std::atoi(value().c_str()));
         else if (a == "--screenshot")
             screenshot = value();
+        else if (a == "--record-video")
+            video = value();
+        else if (a == "--output")
+            opt.output_dir = value();
         else if (a == "--quit")
             quit_after = true;
         else if (a == "--scenes")
@@ -173,8 +177,9 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "FluidX could not start: %s\n", e.what());
             status = 1;
         }
-        const bool scripted = script_frames > 0 || !screenshot.empty() || quit_after;
+        const bool scripted = script_frames > 0 || !screenshot.empty() || !video.empty() || quit_after;
         int stage = 0, settle = 0;
+        if (!video.empty()) lab.start_video(video);
         if (scripted && script_frames > 0) lab.step_frames(script_frames);
         while (status == 0 && !glfwWindowShouldClose(window) && !lab.quit_requested()) {
             if (lab.animating())
@@ -196,19 +201,21 @@ int main(int argc, char** argv) {
             glClearColor(0.09f, 0.10f, 0.12f, 1);
             glClear(GL_COLOR_BUFFER_BIT);
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-            // Scripted capture: once the frames are done, let the UI settle (ranges, layout) and save the window.
+            lab.after_render(w, h);
+            // Scripted capture: once the frames are done, let the UI settle (ranges, layout), then save the window.
             if (scripted && stage == 0 && lab.idle() && ++settle >= 30) {
                 stage = 1;
-                if (!screenshot.empty()) {
-                    std::vector<std::uint8_t> px(static_cast<std::size_t>(w) * h * 4), flipped(px.size());
-                    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
-                    const std::size_t row = static_cast<std::size_t>(w) * 4;
-                    for (int y = 0; y < h; ++y) std::memcpy(&flipped[y * row], &px[(h - 1 - y) * row], row);
-                    try {
-                        fx::app::write_png(screenshot, flipped, w, h);
-                        std::printf("saved %s (%dx%d)\n", screenshot.c_str(), w, h);
-                    } catch (const std::exception& e) {
-                        std::fprintf(stderr, "%s\n", e.what());
+                if (!screenshot.empty()) lab.request_screenshot(screenshot);
+            } else if (scripted && stage == 1) {  // the screenshot was taken by after_render above
+                stage = 2;
+                lab.stop_video();
+                for (const std::string& f : {screenshot, video}) {
+                    if (f.empty()) continue;
+                    std::error_code fe;
+                    if (std::filesystem::exists(f, fe)) {
+                        std::printf("saved %s\n", f.c_str());
+                    } else {
+                        std::fprintf(stderr, "could not write %s\n", f.c_str());
                         status = 1;
                     }
                 }

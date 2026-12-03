@@ -457,7 +457,10 @@ void Lab::save_scene(bool as) {
     }
 }
 
-std::string Lab::prefabs_dir() const { return (fs::path(scenes_dir_).parent_path() / "prefabs").string(); }
+// Built-in prefabs ship next to the scenes (read-only inside an app bundle); the user's own go to the output folder.
+std::vector<std::string> Lab::prefab_dirs() const {
+    return {(fs::path(scenes_dir_).parent_path() / "prefabs").string(), (fs::path(opt_.output_dir) / "prefabs").string()};
+}
 
 void Lab::insert_prefab_file(const std::string& path) {
     try {
@@ -511,10 +514,13 @@ void Lab::editor_popups() {
                 std::string file = name;
                 for (char& c : file)
                     if (!std::isalnum(static_cast<unsigned char>(c))) c = '_';
-                fs::create_directories(prefabs_dir());
-                fs::path out = fs::path(prefabs_dir()) / (file + ".json");
+                const fs::path dir = prefab_dirs().back();
+                fs::create_directories(dir);
+                fs::path out = dir / (file + ".json");
                 json p = make_prefab(doc_.doc(), {static_cast<std::size_t>(selected_)}, name);
-                std::ofstream(out) << p.dump(2) << '\n';
+                std::ofstream f(out);
+                f << p.dump(2) << '\n';
+                if (!f) throw std::runtime_error("cannot write " + out.string());
                 log("saved prefab " + out.string());
             } catch (const std::exception& e) {
                 log(std::string("prefab save failed: ") + e.what());
@@ -565,14 +571,19 @@ void Lab::edit_menu() {
         selected_ = -1;
     }
     if (ImGui::BeginMenu("Insert prefab")) {
-        std::error_code ec;
-        std::vector<fs::path> files;
-        for (const auto& e : fs::directory_iterator(prefabs_dir(), ec))
-            if (e.path().extension() == ".json") files.push_back(e.path());
-        std::sort(files.begin(), files.end());
-        if (files.empty()) ImGui::MenuItem("(no prefabs yet)", nullptr, false, false);
-        for (const fs::path& f : files)
-            if (ImGui::MenuItem(f.stem().string().c_str())) insert_prefab_file(f.string());
+        bool any = false;
+        for (const std::string& dir : prefab_dirs()) {
+            std::error_code ec;
+            std::vector<fs::path> files;
+            for (const auto& e : fs::directory_iterator(dir, ec))
+                if (e.path().extension() == ".json") files.push_back(e.path());
+            std::sort(files.begin(), files.end());
+            if (any && !files.empty()) ImGui::Separator();  // built-in ones first, then the user's
+            for (const fs::path& f : files)
+                if (ImGui::MenuItem(f.stem().string().c_str())) insert_prefab_file(f.string());
+            any = any || !files.empty();
+        }
+        if (!any) ImGui::MenuItem("(no prefabs yet)", nullptr, false, false);
         ImGui::EndMenu();
     }
     ImGui::TextDisabled("Import a mesh: drop an OBJ, STL, glTF or GLB file on the window.");

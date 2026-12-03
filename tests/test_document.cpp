@@ -89,3 +89,19 @@ TEST_CASE("Document save, reopen, prefabs and mesh import") {
     CHECK_FALSE(again.import_mesh((dir / "missing.obj").string(), "obstacle", 0.3).empty());
     fs::remove_all(dir);
 }
+
+TEST_CASE("Every bundled prefab inserts into a 2D scene") {
+    const std::filesystem::path dir = std::filesystem::path(FLUIDX_SOURCE_DIR) / "prefabs";
+    int count = 0;
+    for (const auto& e : std::filesystem::directory_iterator(dir)) {
+        if (e.path().extension() != ".json") continue;
+        INFO(e.path().filename().string());
+        Document d;
+        const std::size_t before = d.doc()["objects"].size();
+        json p = read_prefab(e.path().string());
+        REQUIRE(d.insert_prefab(p, Vec3{0.5f, 0.1f, 0}).empty());
+        CHECK(d.doc()["objects"].size() == before + p["objects"].size());
+        ++count;
+    }
+    CHECK(count >= 4);
+}
