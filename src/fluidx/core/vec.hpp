@@ -190,4 +190,18 @@ inline Mat<3> inverse(const Mat<3>& a) {
 using Vec2 = Vec<2>;
 using Vec3 = Vec<3>;
 
+// Dimension conversions: 2D quantities live in the z = 0 plane.
+template <int D>
+Vec<D> to_d(const Vec3& v) {
+    Vec<D> r;
+    for (int d = 0; d < D; ++d) r[d] = v[d];
+    return r;
+}
+template <int D>
+Vec3 to3(const Vec<D>& v) {
+    Vec3 r{};
+    for (int d = 0; d < D; ++d) r[d] = v[d];
+    return r;
+}
+
 }  // namespace fx
