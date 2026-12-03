@@ -1,0 +1,20 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Rayleigh-Taylor instability (2D)",
+  "category": "Compressible",
+  "complexity": "intermediate",
+  "hardware": "laptop",
+  "description": "Heavy gas rests on top of light gas in a gravity field. The interface is unstable: fingers of heavy gas fall as mushroom-capped spikes while light bubbles rise. Non-dimensional units (gas constant 1), starting from hydrostatic balance.",
+  "instructions": "Show 'density' or 'schlieren'. The interface is seeded with random noise; change 'seed' in the scene file to get a different pattern.",
+  "expected": "Short-wavelength ripples grow first, then the fastest fingers outrun the others and develop Kelvin-Helmholtz roll-ups on their flanks. The mixing zone grows roughly as alpha A g t^2 once nonlinear.",
+  "assumptions": ["Inviscid ideal gas, gamma = 1.4, Atwood number 1/3", "Hydrostatic initial pressure integrated column by column", "Instability seeded by white noise of amplitude 0.005"],
+  "references": ["Rayleigh, Lord (1883). Investigation of the character of the equilibrium of an incompressible heavy fluid of variable density. Proc. London Math. Soc. 14.", "Taylor, G. I. (1950). The instability of liquid surfaces when accelerated in a direction perpendicular to their planes. Proc. R. Soc. A 201."],
+  "frame_dt": 0.05,
+  "duration": 12,
+  "solver": {"type": "euler", "dim": 2, "resolution": 0.005, "gravity": [0, -0.1], "params": {"gas_constant": 1, "ambient_density": 1, "ambient_temperature": 2.5, "boundary_x": 2, "velocity_noise": 0.005, "hydrostatic": 1}},
+  "domain": {"min": [0, 0], "max": [0.5, 1.5]},
+  "objects": [
+    {"name": "heavy gas", "role": "fluid", "material": "air", "shape": "box", "center": [0.25, 1.125], "size": [0.5, 0.75], "density": 2, "temperature": 1.25}
+  ]
+}

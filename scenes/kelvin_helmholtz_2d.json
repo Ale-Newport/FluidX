@@ -1,0 +1,21 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Kelvin-Helmholtz instability (2D)",
+  "category": "Compressible",
+  "complexity": "intermediate",
+  "hardware": "laptop",
+  "description": "A dense band of gas slides right through lighter gas sliding left. The shear layers are unstable: small random velocity perturbations grow into the rolling billows seen in clouds and planetary bands. Non-dimensional units (gas constant 1).",
+  "instructions": "Show 'density' or 'schlieren'. Lower 'resolution' (a finer grid) to see secondary billows form on the main rolls; numerical dissipation sets the smallest scale.",
+  "expected": "Ripples appear on both interfaces after about t = 0.5 and roll up into a row of vortices by t = 1.5, which then merge and mix the layers. Mass and total energy stay constant to round-off (periodic in x, walls in y).",
+  "assumptions": ["Inviscid ideal gas, gamma = 1.4", "Instability seeded by white noise of amplitude 0.01", "Mixing scale set by grid resolution (implicit large-eddy simulation)"],
+  "references": ["Chandrasekhar, S. (1961). Hydrodynamic and Hydromagnetic Stability. Oxford.", "Toro, E. F. (2009). Riemann Solvers and Numerical Methods for Fluid Dynamics, 3rd ed. Springer.", "McNally, C. P., Lyra, W. & Passy, J.-C. (2012). A well-posed Kelvin-Helmholtz instability test. ApJS 201(2)."],
+  "frame_dt": 0.01,
+  "duration": 2.5,
+  "solver": {"type": "euler", "dim": 2, "resolution": 0.004, "gravity": [0, 0], "params": {"gas_constant": 1, "ambient_density": 1, "ambient_temperature": 2.5, "boundary_x": 2, "velocity_noise": 0.01}},
+  "domain": {"min": [0, 0], "max": [1, 1]},
+  "objects": [
+    {"name": "outer stream", "role": "fluid", "material": "air", "shape": "box", "center": [0.5, 0.5], "size": [1, 1], "density": 1, "temperature": 2.5, "velocity": [-0.5, 0]},
+    {"name": "dense band", "role": "fluid", "material": "air", "shape": "box", "center": [0.5, 0.5], "size": [1, 0.5], "density": 2, "temperature": 1.25, "velocity": [0.5, 0]}
+  ]
+}
