@@ -56,6 +56,7 @@ struct Frame {
     std::vector<FieldGrid> fields;
     std::vector<Shape> solids;
     std::vector<std::vector<Vec3>> streamlines;
+    std::vector<ParamSpec> params;  // default_value holds the current value
 };
 
 class SimRunner {

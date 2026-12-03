@@ -41,7 +41,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev xvfb mesa-utils
+          sudo apt-get install -y --no-install-recommends libgl1-mesa-dev libgl1-mesa-dri xorg-dev libwayland-dev libxkbcommon-dev xvfb mesa-utils
       - name: Set up MSVC
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
@@ -58,6 +58,10 @@ jobs:
           [ -f "$cli.exe" ] && cli="$cli.exe"
           "$cli" list scenes
           "$cli" run scenes/dam_break_2d.json --frames 10 --out out --every 5 --format csv,vtk,json
+      - name: Lab smoke test
+        if: runner.os == 'Linux'
+        # The desktop lab opens a window on a virtual display (Mesa software OpenGL), runs frames and saves a screenshot.
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" build/release/fluidx-lab scenes/dam_break_2d.json --frames 5 --screenshot lab.png --quit
 
   sanitizers:
     name: Sanitizers (ASan + UBSan)

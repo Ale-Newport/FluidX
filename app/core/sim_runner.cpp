@@ -258,6 +258,7 @@ void SimRunner::publish() {
         f->fields.push_back(std::move(g));
     }
     f->solids = solver_->solids();
+    f->params = solver_->param_specs();
 
     std::vector<Vec3> seeds;
     std::vector<Probe> probes;
