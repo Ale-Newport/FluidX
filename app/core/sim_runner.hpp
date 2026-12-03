@@ -27,6 +27,7 @@ struct ParticleSet {
     std::vector<std::string> scalar_names, scalar_units;
     std::vector<std::vector<Real>> scalars;
     std::vector<std::uint8_t> material;
+    std::vector<std::array<float, 3>> palette;  // colour per material index
     std::size_t count() const { return positions.size() / static_cast<std::size_t>(dim); }
 };
 

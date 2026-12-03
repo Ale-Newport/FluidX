@@ -248,6 +248,7 @@ void SimRunner::publish() {
             ps.scalars.emplace_back(c.data, c.data + p.count);
         }
         if (p.material) ps.material.assign(p.material, p.material + p.count);
+        ps.palette = p.palette;
         f->particles.push_back(std::move(ps));
     }
     for (const FieldView& v : solver_->fields()) {
