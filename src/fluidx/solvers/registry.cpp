@@ -16,6 +16,16 @@ const std::vector<MethodInfo>& methods() {
          "Liquids",
          {2, 3},
          "Unified position-based particles: incompressible fluid, XPBD soft bodies, shape-matched rigid bodies, granular contact"},
+        {"flip",
+         "PIC / FLIP / APIC",
+         "Liquids",
+         {2, 3},
+         "Hybrid particle-grid liquid with selectable transfer (param 'transfer': 0 PIC, 1 FLIP, 2 APIC)"},
+        {"eulerian",
+         "Eulerian level-set liquid",
+         "Liquids",
+         {2, 3},
+         "Grid-only liquid: semi-Lagrangian advection, level-set free surface, ghost-fluid pressure, volume correction"},
     };
     return m;
 }
@@ -24,6 +34,8 @@ std::unique_ptr<Solver> make_solver(const std::string& id, const SceneSetup& s, 
     if (backend != "cpu") throw std::invalid_argument("backend '" + backend + "' is not available for method '" + id + "'");
     if (id == "sph") return make_sph(s);
     if (id == "pbf") return make_pbf(s);
+    if (id == "flip") return make_flip(s);
+    if (id == "eulerian") return make_eulerian(s);
     std::string valid;
     for (const auto& m : methods()) valid += " " + m.id;
     throw std::invalid_argument("unknown solver type '" + id + "'; available:" + valid);
