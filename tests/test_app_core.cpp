@@ -202,7 +202,8 @@ TEST_CASE("Replay files round-trip and reject corruption") {
     Recording r;
     r.scene = {{"format", "fluidx-scene"}, {"objects", {{{"path", "meshes/bunny.obj"}}}}};
     r.scene = with_absolute_paths(r.scene, "/data/scenes");
-    CHECK(r.scene["objects"][0]["path"] == std::filesystem::path("/data/scenes/meshes/bunny.obj").string());
+    // Built the same way as the expected value, so Windows separators compare equal too.
+    CHECK(r.scene["objects"][0]["path"] == (std::filesystem::path("/data/scenes") / "meshes/bunny.obj").lexically_normal().string());
     r.frames = 42;
     r.events = {{3, "sound_speed", 20.5}, {9, "cfl", 0.3}};
     r.hashes = {{10, 0xDEADBEEFCAFEull}, {20, 7}};
