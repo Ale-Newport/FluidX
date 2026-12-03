@@ -36,6 +36,11 @@ const std::vector<MethodInfo>& methods() {
          "Solids & granular",
          {2, 3},
          "MLS-MPM with elastic, snow, sand (Drucker-Prager) and fluid materials; rigid bodies coupled two-way through the grid"},
+        {"lbm",
+         "Lattice Boltzmann wind tunnel",
+         "Aerodynamics",
+         {2, 3},
+         "D2Q9 / D3Q19 regularized BGK with Smagorinsky LES and interpolated bounce-back; drag, lift and Strouhal number (CPU or Metal)"},
         {"euler",
          "Compressible Euler",
          "Compressible",
@@ -46,6 +51,7 @@ const std::vector<MethodInfo>& methods() {
 }
 
 std::unique_ptr<Solver> make_solver(const std::string& id, const SceneSetup& s, const std::string& backend) {
+    if (id == "lbm") return make_lbm(s, backend);
     if (backend != "cpu") throw std::invalid_argument("backend '" + backend + "' is not available for method '" + id + "'");
     if (id == "sph") return make_sph(s);
     if (id == "pbf") return make_pbf(s);

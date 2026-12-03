@@ -27,6 +27,7 @@ std::unique_ptr<Solver> make_eulerian(const SceneSetup& s);  // semi-Lagrangian 
 std::unique_ptr<Solver> make_smoke(const SceneSetup& s);     // incompressible smoke, heat and combustion
 std::unique_ptr<Solver> make_mpm(const SceneSetup& s);       // MLS-MPM: elastic, snow, sand, fluid
 std::unique_ptr<Solver> make_lbm(const SceneSetup& s);       // lattice Boltzmann wind tunnel (D2Q9 / D3Q19)
+std::unique_ptr<Solver> make_lbm(const SceneSetup& s, const std::string& backend);  // backend: cpu or metal
 std::unique_ptr<Solver> make_euler(const SceneSetup& s);     // compressible Euler equations (finite volume, HLLC)
 
 // Dispatch on a method id from methods(); `backend` is "cpu" or "metal" (LBM only).

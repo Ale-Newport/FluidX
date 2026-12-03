@@ -55,6 +55,7 @@ set(FX_CORE_SOURCES
   src/fluidx/solvers/smoke.cpp
   src/fluidx/solvers/euler.cpp
   src/fluidx/solvers/mpm.cpp
+  src/fluidx/solvers/lbm.cpp
   src/fluidx/scene/scene.cpp
   src/fluidx/io/export.cpp
 )

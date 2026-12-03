@@ -1,0 +1,78 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "NACA 0012 airfoil at 8 degrees (2D, LBM)",
+  "category": "Aerodynamics",
+  "complexity": "intermediate",
+  "hardware": "laptop",
+  "description": "A NACA 0012 wing section with a 0.5 m chord at 8 degrees angle of attack in a free-slip wind tunnel. Chord Reynolds number 5000 (viscosity raised so a laptop can resolve it), Smagorinsky subgrid model on.",
+  "instructions": "Colour by pressure to see suction over the upper surface, or by vorticity for the wake. The chord spans only 50 cells: halve 'resolution' (100 cells, about 4x slower) and the mean lift rises toward its converged value. Change the airfoil's 'angle_of_attack' in the editor to trace a lift curve.",
+  "expected": "A positive mean lift coefficient (about 0.27 at this resolution, 0.39 at half the cell size) and a mean drag coefficient near 0.14-0.15, with an unsteady separated wake. These are qualitative: the leading edge radius (4 mm) is below one cell, which underestimates lift; converged low-Reynolds-number values are higher.",
+  "assumptions": [
+    "2D flow (infinite span)",
+    "Low Reynolds number (5000) for resolvability; full-scale wings fly at 10^6-10^7",
+    "Smagorinsky subgrid model on an under-resolved boundary layer",
+    "Tunnel blockage 7% with free-slip walls"
+  ],
+  "references": [
+    "Abbott, I. H. & von Doenhoff, A. E. (1959). Theory of Wing Sections. Dover.",
+    "Hou, S. et al. (1996). A lattice Boltzmann subgrid model for high Reynolds number flows. Fields Inst. Commun. 6."
+  ],
+  "frame_dt": 0.05,
+  "duration": 12,
+  "solver": {
+    "type": "lbm",
+    "dim": 2,
+    "resolution": 0.01,
+    "gravity": [
+      0,
+      0
+    ],
+    "params": {
+      "inflow": 1.0,
+      "viscosity": 0.0001,
+      "walls": 0,
+      "smagorinsky": 0.1,
+      "reference_length": 0.5,
+      "lattice_velocity": 0.05
+    }
+  },
+  "domain": {
+    "min": [
+      0,
+      0
+    ],
+    "max": [
+      4,
+      2
+    ]
+  },
+  "objects": [
+    {
+      "name": "wing",
+      "role": "obstacle",
+      "shape": "naca",
+      "code": "0012",
+      "chord": 0.5,
+      "angle_of_attack": 8,
+      "center": [
+        1.2,
+        1.0
+      ]
+    },
+    {
+      "name": "smoke rake",
+      "role": "emitter",
+      "material": "air",
+      "shape": "box",
+      "center": [
+        0.3,
+        1.0
+      ],
+      "size": [
+        0.01,
+        0.4
+      ]
+    }
+  ]
+}
