@@ -196,9 +196,12 @@ struct ParticleSystem {
         return "object";
     }
 
+    // Seeds closer than half a spacing to a wall would overlap the wall's boundary particles and be blown
+    // away by the pressure spike on the first step (the seed lattice can land exactly on a wall).
     bool inside_domain(const Vec<D>& p) const {
+        const Real margin = Real(0.49) * spacing;
         for (int d = 0; d < D; ++d)
-            if (p[d] < lo[d] || p[d] > hi[d]) return false;
+            if (p[d] < lo[d] + margin || p[d] > hi[d] - margin) return false;
         return true;
     }
 

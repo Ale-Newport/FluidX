@@ -137,3 +137,28 @@ TEST_CASE("SPH buoyancy: light box floats half submerged, dense box sinks", "[sp
             REQUIRE(y < 0.08);  // resting on the floor
     }
 }
+
+TEST_CASE("Seeding keeps particles off the walls when the seed lattice lands on one", "[sph]") {
+    // The Kleefsman tank: 3.22 m = 80.5 spacings, so the domain-aligned seed lattice has a layer on the right wall.
+    SceneSetup s;
+    s.dim = 3;
+    s.resolution = 0.04f;
+    s.domain_min = {0, 0, 0};
+    s.domain_max = {3.22f, 0.6f, 0.2f};
+    SceneObject w;
+    w.name = "water";
+    w.role = Role::Fluid;
+    w.shape = make_box(Vec3{3.1f, 0.15f, 0.1f}, Vec3{0.3f, 0.15f, 0.1f});  // reaches past the wall, as boxes drawn to it often do
+    s.objects.push_back(w);
+    auto solver = make_sph(s);
+    auto pv = solver->particles().front();
+    for (std::size_t i = 0; i < pv.count; ++i)
+        for (int d = 0; d < 3; ++d) {
+            REQUIRE(pv.positions[3 * i + d] >= s.domain_min[d] + 0.45f * s.resolution);
+            REQUIRE(pv.positions[3 * i + d] <= s.domain_max[d] - 0.45f * s.resolution);
+        }
+    solver->advance(0.02);
+    double mass = solver->diagnostics().value("mass [kg]");
+    // Free fall for 0.02 s gives (g t)^2 / 2 = 0.019 J/kg; a wall overlap used to explode to ~2.5 J/kg.
+    CHECK(solver->diagnostics().value("kinetic energy [J]") < 0.1 * mass);
+}
