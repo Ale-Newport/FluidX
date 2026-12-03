@@ -60,6 +60,7 @@ if(FLUIDX_BUILD_APP)
 endif()
 
 if(FLUIDX_BUILD_PYTHON)
+  set(PYBIND11_FINDPYTHON ON)  # CMake's FindPython: exposes Python_EXECUTABLE for the tests
   FetchContent_Declare(pybind11
     URL https://github.com/pybind/pybind11/archive/refs/tags/v2.13.6.tar.gz
     URL_HASH SHA256=e08cb87f4773da97fa7b5f035de8763abc656d87d5773e62f6da0587d1f0ec20)

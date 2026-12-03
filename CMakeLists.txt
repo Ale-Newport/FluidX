@@ -3,6 +3,7 @@ project(FluidX VERSION 0.1.0 DESCRIPTION "Physics and fluid simulation laborator
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)  # no C++20 modules here; the scanner breaks with some toolchains (no sysroot)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -84,6 +85,21 @@ set_target_properties(fluidx-cli PROPERTIES OUTPUT_NAME fluidx)
 if(FLUIDX_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
+endif()
+
+if(FLUIDX_BUILD_PYTHON)
+  pybind11_add_module(_fluidx python/fluidx_py.cpp)
+  target_link_libraries(_fluidx PRIVATE fluidx_core fx_warnings)
+  # In-tree package (build/<preset>/python/fluidx) so tests and notebooks can import it without installing.
+  set_target_properties(_fluidx PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/python/fluidx)
+  configure_file(python/fluidx/__init__.py ${PROJECT_BINARY_DIR}/python/fluidx/__init__.py COPYONLY)
+  if(FLUIDX_BUILD_TESTS)
+    add_test(NAME python_bindings COMMAND ${Python_EXECUTABLE} -m pytest -q -p no:cacheprovider ${PROJECT_SOURCE_DIR}/python/tests)
+    set_tests_properties(python_bindings PROPERTIES ENVIRONMENT "PYTHONPATH=${PROJECT_BINARY_DIR}/python" TIMEOUT 600)
+  endif()
+  if(SKBUILD)  # pip install . (scikit-build-core): the module goes next to python/fluidx/__init__.py
+    install(TARGETS _fluidx LIBRARY DESTINATION fluidx)
+  endif()
 endif()
 
 install(TARGETS fluidx-cli RUNTIME DESTINATION bin)

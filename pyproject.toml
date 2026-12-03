@@ -1,0 +1,31 @@
+[build-system]
+requires = ["scikit-build-core>=0.10"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "fluidx"
+version = "0.1.0"
+description = "Physics and fluid simulation laboratory: SPH, PBF, FLIP/APIC, MPM, LBM, smoke and fire, compressible flow"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.22"]
+classifiers = [
+  "Programming Language :: C++",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+
+[project.optional-dependencies]
+notebooks = ["matplotlib>=3.6", "jupyter"]
+test = ["pytest>=7"]
+
+[tool.scikit-build]
+cmake.version = ">=3.24"
+cmake.build-type = "Release"
+wheel.packages = ["python/fluidx"]
+
+[tool.scikit-build.cmake.define]
+FLUIDX_BUILD_PYTHON = "ON"
+FLUIDX_BUILD_TESTS = "OFF"
+FLUIDX_BUILD_APP = "OFF"
