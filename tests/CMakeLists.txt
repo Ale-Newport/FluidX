@@ -11,6 +11,7 @@ add_executable(fluidx_tests
   test_mpm.cpp
   test_lbm.cpp
   test_app_core.cpp
+  test_document.cpp
 )
 target_link_libraries(fluidx_tests PRIVATE fluidx_app_core fx_warnings Catch2::Catch2WithMain)
 target_compile_definitions(fluidx_tests PRIVATE FLUIDX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
