@@ -52,6 +52,7 @@ set(FX_CORE_SOURCES
   src/fluidx/solvers/pbf.cpp
   src/fluidx/solvers/flip.cpp
   src/fluidx/solvers/eulerian.cpp
+  src/fluidx/solvers/smoke.cpp
   src/fluidx/scene/scene.cpp
   src/fluidx/io/export.cpp
 )

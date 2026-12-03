@@ -26,6 +26,11 @@ const std::vector<MethodInfo>& methods() {
          "Liquids",
          {2, 3},
          "Grid-only liquid: semi-Lagrangian advection, level-set free surface, ghost-fluid pressure, volume correction"},
+        {"smoke",
+         "Smoke and fire",
+         "Gases & fire",
+         {2, 3},
+         "Boussinesq gas with heat diffusion, vorticity confinement, combustion of static fuel and water-mist extinguishing"},
     };
     return m;
 }
@@ -36,6 +41,7 @@ std::unique_ptr<Solver> make_solver(const std::string& id, const SceneSetup& s, 
     if (id == "pbf") return make_pbf(s);
     if (id == "flip") return make_flip(s);
     if (id == "eulerian") return make_eulerian(s);
+    if (id == "smoke") return make_smoke(s);
     std::string valid;
     for (const auto& m : methods()) valid += " " + m.id;
     throw std::invalid_argument("unknown solver type '" + id + "'; available:" + valid);

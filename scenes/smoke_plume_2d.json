@@ -1,0 +1,21 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Hot smoke plume around a sphere (2D)",
+  "category": "Gases & fire",
+  "complexity": "basic",
+  "hardware": "laptop",
+  "description": "Hot smoke rises from a vent, wraps around a cold sphere and rolls up into vortices. Incompressible Boussinesq gas with MacCormack advection and vorticity confinement.",
+  "instructions": "Show 'temperature' or 'smoke'. Raise 'vorticity_confinement' for more swirls, set 'maccormack' to 0 to see how much detail plain semi-Lagrangian advection smears out.",
+  "expected": "A mushroom-shaped plume head forms, splits around the sphere and becomes unstable (Kelvin-Helmholtz rollers along its edges). Smoke leaves through the open ceiling.",
+  "assumptions": ["Boussinesq approximation: density differences only enter through buoyancy", "Smoke is a passive tracer with a small weight", "Radiative cooling is a linear relaxation to ambient"],
+  "references": ["Fedkiw, R., Stam, J. & Jensen, H. W. (2001). Visual simulation of smoke. SIGGRAPH.", "Selle, A. et al. (2008). An unconditionally stable MacCormack method. J. Sci. Comput. 35."],
+  "frame_dt": 0.0166667,
+  "duration": 8,
+  "solver": {"type": "smoke", "dim": 2, "resolution": 0.01},
+  "domain": {"min": [0, 0], "max": [1.0, 2.0]},
+  "objects": [
+    {"name": "vent", "role": "emitter", "material": "air", "shape": "box", "center": [0.5, 0.06], "size": [0.16, 0.04], "velocity": [0, 0.4], "temperature": 500, "rate": 1},
+    {"name": "sphere", "role": "obstacle", "shape": "sphere", "center": [0.52, 0.8], "radius": 0.1}
+  ]
+}
