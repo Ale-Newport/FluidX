@@ -201,7 +201,15 @@ public:
         queue_ = [device_ newCommandQueue];
         MTLCompileOptions* opts = [MTLCompileOptions new];
         opts.preprocessorMacros = @{@"DIM" : @(D)};
-        opts.mathMode = MTLMathModeSafe;  // no fast-math reassociation: closer parity with the CPU path
+        // No fast-math reassociation: closer parity with the CPU path.
+        if (@available(macOS 15.0, *)) {
+            opts.mathMode = MTLMathModeSafe;
+        } else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+            opts.fastMathEnabled = NO;
+#pragma clang diagnostic pop
+        }
         NSError* err = nil;
         id<MTLLibrary> lib = [device_ newLibraryWithSource:[NSString stringWithUTF8String:kShader] options:opts error:&err];
         if (!lib) throw std::runtime_error(std::string("Metal shader compilation failed: ") + err.localizedDescription.UTF8String);
