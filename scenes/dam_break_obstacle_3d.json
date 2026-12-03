@@ -1,0 +1,76 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Dam break against a box (3D, Kleefsman)",
+  "category": "Liquids",
+  "complexity": "intermediate",
+  "hardware": "workstation",
+  "description": "The MARIN benchmark: a 0.55 m water column at one end of a 3.22 m tank collapses and slams into a box-shaped obstacle, throwing a sheet of water up and over it.",
+  "instructions": "Orbit with the left mouse button. Colour by pressure to see the impact on the box, or by speed for the jet. Compare the impact time with the reference.",
+  "expected": "The front reaches the box after about 0.4 s and the water climbs its face to well above the box height; the run-up then falls back and a wave travels back towards the reservoir.",
+  "assumptions": [
+    "Weakly compressible SPH at 4 cm resolution (coarse: about 11 000 particles)",
+    "Air is not simulated"
+  ],
+  "references": [
+    "Kleefsman, K. M. T. et al. (2005). A Volume-of-Fluid based simulation method for wave impact problems. J. Comput. Phys. 206."
+  ],
+  "frame_dt": 0.02,
+  "duration": 4,
+  "solver": {
+    "type": "sph",
+    "dim": 3,
+    "resolution": 0.04,
+    "gravity": [
+      0,
+      -9.81,
+      0
+    ]
+  },
+  "domain": {
+    "min": [
+      0,
+      0,
+      0
+    ],
+    "max": [
+      3.22,
+      1.0,
+      1.0
+    ]
+  },
+  "objects": [
+    {
+      "name": "water column",
+      "role": "fluid",
+      "material": "water",
+      "shape": "box",
+      "center": [
+        2.606,
+        0.275,
+        0.5
+      ],
+      "size": [
+        1.228,
+        0.55,
+        1.0
+      ]
+    },
+    {
+      "name": "box",
+      "role": "obstacle",
+      "material": "concrete",
+      "shape": "box",
+      "center": [
+        0.744,
+        0.0805,
+        0.5
+      ],
+      "size": [
+        0.161,
+        0.161,
+        0.403
+      ]
+    }
+  ]
+}
