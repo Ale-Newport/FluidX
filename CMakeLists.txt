@@ -25,7 +25,10 @@ include(cmake/Dependencies.cmake)
 # Warnings for our own code only.
 add_library(fx_warnings INTERFACE)
 if(MSVC)
-  target_compile_options(fx_warnings INTERFACE /W4 /permissive- /bigobj $<$<BOOL:${FLUIDX_WERROR}>:/WX>)
+  # Real is float: double->float (C4244, C4305) and size_t->int (C4267) narrowing is deliberate throughout,
+  # and C4127 flags `if constexpr`-style dimension checks. GCC/Clang keep their full warning set.
+  target_compile_options(fx_warnings INTERFACE /W4 /wd4244 /wd4267 /wd4305 /wd4127 /permissive- /bigobj
+    $<$<BOOL:${FLUIDX_WERROR}>:/WX>)
   target_compile_definitions(fx_warnings INTERFACE _USE_MATH_DEFINES NOMINMAX)
 else()
   target_compile_options(fx_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wno-unused-parameter

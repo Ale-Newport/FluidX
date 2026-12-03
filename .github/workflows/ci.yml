@@ -77,7 +77,8 @@ jobs:
         env:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
-        run: ctest --preset asan --timeout 1800 -E "validation"
+        # Physics validation runs take minutes under ASan; the release jobs cover them.
+        run: build/asan/tests/fluidx_tests "~[validation]"
 
   format:
     name: Format
