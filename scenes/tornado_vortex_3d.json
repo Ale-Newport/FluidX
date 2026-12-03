@@ -1,0 +1,181 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Tornado-like vortex in a convection chamber (3D)",
+  "category": "Gases & fire",
+  "complexity": "advanced",
+  "hardware": "workstation",
+  "description": "A heated floor patch drives a buoyant updraft while four tangential jets at ground level give the inflow angular momentum, as in a Ward-type tornado vortex chamber. Spin-up of the converging inflow concentrates the rotation into a narrow funnel that lifts the smoke.",
+  "instructions": "Show 'smoke' as a volume; switch to 'vorticity' or 'speed' and use a vertical slice through the centre. Set the jets' velocity to zero (or delete them) and Reset: the plume rises without swirling.",
+  "expected": "Within a few seconds the smoke from the heater is drawn inward and rises as a narrow column in the centre of the room, while the corner jets spread smoke along the floor and walls; the highest vorticity sits around the column just above the floor.",
+  "assumptions": [
+    "Boussinesq gas, incompressible, coarse grid (no boundary-layer resolution)",
+    "Swirl imposed by inflow jets, not by a parent thunderstorm",
+    "Vorticity confinement restores rotation lost to numerical diffusion"
+  ],
+  "references": [
+    "Ward, N. B. (1972). The exploration of certain features of tornado dynamics using a laboratory model. J. Atmos. Sci. 29.",
+    "Fedkiw, R., Stam, J. & Jensen, H. W. (2001). Visual simulation of smoke. SIGGRAPH."
+  ],
+  "frame_dt": 0.0333333,
+  "duration": 12,
+  "solver": {
+    "type": "smoke",
+    "dim": 3,
+    "resolution": 0.05,
+    "gravity": [
+      0,
+      -9.81,
+      0
+    ],
+    "params": {
+      "vorticity_confinement": 0.6,
+      "buoyancy": 1.5
+    }
+  },
+  "domain": {
+    "min": [
+      0,
+      0,
+      0
+    ],
+    "max": [
+      2,
+      2.4,
+      2
+    ]
+  },
+  "objects": [
+    {
+      "name": "hot floor",
+      "role": "heater",
+      "material": "air",
+      "shape": "box",
+      "center": [
+        1,
+        0.05,
+        1
+      ],
+      "size": [
+        0.5,
+        0.1,
+        0.5
+      ],
+      "temperature": 520
+    },
+    {
+      "name": "smoke source",
+      "role": "emitter",
+      "material": "air",
+      "shape": "box",
+      "center": [
+        1,
+        0.12,
+        1
+      ],
+      "size": [
+        0.3,
+        0.06,
+        0.3
+      ],
+      "temperature": 450,
+      "rate": 1
+    },
+    {
+      "name": "jet east",
+      "role": "emitter",
+      "material": "air",
+      "shape": "box",
+      "center": [
+        1.75,
+        0.15,
+        1.0
+      ],
+      "size": [
+        0.1,
+        0.2,
+        0.3
+      ],
+      "velocity": [
+        0,
+        0,
+        1.5
+      ],
+      "temperature": 300,
+      "rate": 0.15
+    },
+    {
+      "name": "jet north",
+      "role": "emitter",
+      "material": "air",
+      "shape": "box",
+      "center": [
+        1.0,
+        0.15,
+        1.75
+      ],
+      "size": [
+        0.3,
+        0.2,
+        0.1
+      ],
+      "velocity": [
+        -1.5,
+        0,
+        0
+      ],
+      "temperature": 300,
+      "rate": 0.15
+    },
+    {
+      "name": "jet west",
+      "role": "emitter",
+      "material": "air",
+      "shape": "box",
+      "center": [
+        0.25,
+        0.15,
+        1.0
+      ],
+      "size": [
+        0.1,
+        0.2,
+        0.3
+      ],
+      "velocity": [
+        0,
+        0,
+        -1.5
+      ],
+      "temperature": 300,
+      "rate": 0.15
+    },
+    {
+      "name": "jet south",
+      "role": "emitter",
+      "material": "air",
+      "shape": "box",
+      "center": [
+        1.0,
+        0.15,
+        0.25
+      ],
+      "size": [
+        0.3,
+        0.2,
+        0.1
+      ],
+      "velocity": [
+        1.5,
+        0,
+        0
+      ],
+      "temperature": 300,
+      "rate": 0.15
+    }
+  ],
+  "display": {
+    "field": "smoke",
+    "colormap": "gray"
+  }
+}

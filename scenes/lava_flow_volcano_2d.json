@@ -1,0 +1,95 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Lava flow down a volcano (2D)",
+  "category": "Liquids",
+  "complexity": "intermediate",
+  "hardware": "laptop",
+  "description": "Basaltic lava wells out of a vent at the summit and flows down both flanks. Its viscosity rises as it cools (mu = mu0 exp(b (T0 - T))) and the free surface loses heat to the air, so a cooler crust forms on top of a hot core.",
+  "instructions": "Particles are coloured by temperature (inferno: white-yellow hot, red-purple cooled). Set 'viscosity_temperature_coeff' to 0 and Reset: the flows stay thin and fast. Raise 'ambient_heat_transfer' for a thicker crust.",
+  "expected": "Two lobes run down the flanks and reach the foot after roughly 10 s. The surface and the fronts cool first (red), while the interior and the lava near the vent stay at about 1400 K; the cooled fronts thicken and slow.",
+  "assumptions": [
+    "Newtonian lava with exponential viscosity-temperature law (no yield stress)",
+    "Newton cooling of free-surface particles, exaggerated (h = 3000 W/(m^2 K)) so crusting takes seconds instead of hours; no radiation",
+    "Terrain is fixed"
+  ],
+  "references": [
+    "Giordano, D., Russell, J. K. & Dingwell, D. B. (2008). Viscosity of magmatic liquids: a model. Earth Planet. Sci. Lett. 271.",
+    "Monaghan, J. J. (2005). Smoothed particle hydrodynamics. Rep. Prog. Phys. 68."
+  ],
+  "frame_dt": 0.0333333,
+  "duration": 20,
+  "solver": {
+    "type": "sph",
+    "dim": 2,
+    "resolution": 0.02,
+    "gravity": [
+      0,
+      -9.81
+    ],
+    "params": {
+      "viscosity_temperature_coeff": 0.003,
+      "ambient_heat_transfer": 3000
+    }
+  },
+  "domain": {
+    "min": [
+      0,
+      0
+    ],
+    "max": [
+      4,
+      1.4
+    ]
+  },
+  "objects": [
+    {
+      "name": "volcano",
+      "role": "obstacle",
+      "material": "concrete",
+      "shape": "terrain",
+      "min": [
+        0,
+        0
+      ],
+      "max": [
+        4,
+        0
+      ],
+      "resolution": 256,
+      "base": 0.06,
+      "amplitude": 0.02,
+      "seed": 7,
+      "cone_height": 0.7,
+      "cone_radius": 1.5,
+      "crater_radius": 0
+    },
+    {
+      "name": "vent",
+      "role": "emitter",
+      "material": "lava",
+      "shape": "box",
+      "center": [
+        2.0,
+        0.84
+      ],
+      "size": [
+        0.24,
+        0.06
+      ],
+      "velocity": [
+        0,
+        0.3
+      ],
+      "temperature": 1400
+    }
+  ],
+  "display": {
+    "particles": "temperature",
+    "particle_range": [
+      600,
+      1400
+    ],
+    "particle_colormap": "inferno"
+  }
+}
