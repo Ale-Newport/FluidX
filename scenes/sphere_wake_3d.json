@@ -1,0 +1,66 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Flow past a sphere, Re = 100 (3D, LBM)",
+  "category": "Aerodynamics",
+  "complexity": "intermediate",
+  "hardware": "laptop (Metal recommended)",
+  "description": "A 0.1 m sphere in a 1 m/s stream of viscous fluid (nu = 1e-3 m^2/s, Re = 100) on a D3Q19 lattice with 12 cells across the sphere. The wake forms a steady, axisymmetric recirculation ring.",
+  "instructions": "Use the 3D view with a slice through the centre coloured by speed, or streamlines seeded upstream. Compare 'drag coefficient' with the standard drag curve; raise 'inflow' to 2.1 m/s (Re 210) and the wake loses its symmetry.",
+  "expected": "A drag coefficient of about 1.2-1.3 in this tunnel and zero lift. The unbounded-sphere value is 1.09 (Clift, Grace & Weber); the 5% blockage and 12 cells per diameter raise it. Enlarge the tunnel and refine to approach it. The recirculation bubble is about one diameter long.",
+  "assumptions": [
+    "Incompressible flow approximated at lattice Mach 0.09",
+    "Free-slip tunnel walls",
+    "12 cells per diameter: a few percent discretisation error"
+  ],
+  "references": [
+    "Johnson, T. A. & Patel, V. C. (1999). Flow past a sphere up to a Reynolds number of 300. J. Fluid Mech. 378.",
+    "Clift, R., Grace, J. R. & Weber, M. E. (1978). Bubbles, Drops and Particles. Academic Press."
+  ],
+  "frame_dt": 0.05,
+  "duration": 4,
+  "solver": {
+    "type": "lbm",
+    "dim": 3,
+    "resolution": 0.008333,
+    "gravity": [
+      0,
+      0,
+      0
+    ],
+    "params": {
+      "inflow": 1.0,
+      "viscosity": 0.001,
+      "walls": 0,
+      "smagorinsky": 0,
+      "reference_length": 0.1,
+      "lattice_velocity": 0.05,
+      "reference_area": 0.007854
+    }
+  },
+  "domain": {
+    "min": [
+      0,
+      0,
+      0
+    ],
+    "max": [
+      0.8,
+      0.4,
+      0.4
+    ]
+  },
+  "objects": [
+    {
+      "name": "sphere",
+      "role": "obstacle",
+      "shape": "sphere",
+      "center": [
+        0.2,
+        0.2,
+        0.2
+      ],
+      "radius": 0.05
+    }
+  ]
+}
