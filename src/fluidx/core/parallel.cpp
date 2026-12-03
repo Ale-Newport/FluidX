@@ -6,12 +6,15 @@
 #include <cstdint>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 namespace fx {
 namespace {
 
-// A fork-join pool: the caller publishes a job, workers and the caller pull
-// chunk indices from an atomic counter until the job is drained.
+// A fork-join pool: the caller publishes a job, workers and the caller pull chunk indices from the job's
+// atomic counter. The caller waits only for its chunks and for workers that actually joined the job, never
+// for idle workers to be scheduled, so an oversubscribed machine (several simulations or parallel tests)
+// does not pay a scheduler round trip per loop.
 class Pool {
 public:
     explicit Pool(int n) { start(n); }
@@ -25,41 +28,54 @@ public:
         start(n);
     }
 
-    void run(std::size_t chunks, const std::function<void(std::size_t)>& job) {
+    void run(std::size_t chunks, const std::function<void(std::size_t)>& fn) {
         if (chunks == 0) return;
         if (workers_.empty() || chunks == 1) {
-            for (std::size_t c = 0; c < chunks; ++c) job(c);
+            for (std::size_t c = 0; c < chunks; ++c) fn(c);
             return;
         }
         std::lock_guard<std::mutex> run(run_mutex_);  // one parallel region at a time
+        Job job{&fn, chunks};
         {
             std::lock_guard<std::mutex> lk(m_);
-            job_ = &job;
-            chunks_ = chunks;
-            next_.store(0);
-            active_.store(static_cast<int>(workers_.size()));
+            current_ = &job;
             generation_.fetch_add(1, std::memory_order_release);
         }
         cv_.notify_all();
-        drain();
-        // Workers finish within microseconds for typical loops: spin before sleeping.
-        for (int spin = 0; active_.load(std::memory_order_acquire) != 0; ++spin) {
-            if (spin > 4000) {
+        work(job);
+        for (int spin = 0; job.done.load(std::memory_order_acquire) != chunks; ++spin) {
+            if (spin > 2000) {
                 std::unique_lock<std::mutex> lk(m_);
-                done_cv_.wait(lk, [&] { return active_.load() == 0; });
+                done_cv_.wait(lk, [&] { return job.done.load() == chunks; });
                 break;
             }
             std::this_thread::yield();
         }
-        job_ = nullptr;
+        {
+            std::lock_guard<std::mutex> lk(m_);
+            current_ = nullptr;  // no new worker can join from here on
+        }
+        // Workers that joined may still be between their last (empty) ticket and leaving.
+        while (job.users.load(std::memory_order_acquire) != 0) std::this_thread::yield();
     }
 
 private:
-    void drain() {
+    struct Job {
+        const std::function<void(std::size_t)>* fn;
+        std::size_t chunks;
+        std::atomic<std::size_t> next{0}, done{0};
+        std::atomic<int> users{0};
+    };
+
+    void work(Job& job) {
         for (;;) {
-            std::size_t c = next_.fetch_add(1);
-            if (c >= chunks_) break;
-            (*job_)(c);
+            std::size_t c = job.next.fetch_add(1);
+            if (c >= job.chunks) return;
+            (*job.fn)(c);
+            if (job.done.fetch_add(1, std::memory_order_acq_rel) + 1 == job.chunks) {
+                std::lock_guard<std::mutex> lk(m_);
+                done_cv_.notify_one();
+            }
         }
     }
 
@@ -68,22 +84,23 @@ private:
         quit_flag_.store(false);
         for (int i = 1; i < std::max(1, n); ++i) {
             workers_.emplace_back([this] {
-                std::uint64_t seen = 0;
+                std::uint64_t seen = generation_.load();
                 for (;;) {
                     // Brief spin catches back-to-back parallel loops without a futex round trip.
                     for (int spin = 0; spin < 2000 && generation_.load(std::memory_order_acquire) == seen && !quit_flag_.load(); ++spin)
                         std::this_thread::yield();
+                    Job* job;
                     {
                         std::unique_lock<std::mutex> lk(m_);
                         cv_.wait(lk, [&] { return quit_ || generation_.load() != seen; });
                         if (quit_) return;
                         seen = generation_.load();
+                        job = current_;
+                        if (job) job->users.fetch_add(1);
                     }
-                    drain();
-                    if (active_.fetch_sub(1, std::memory_order_acq_rel) == 1) {
-                        std::lock_guard<std::mutex> lk(m_);
-                        done_cv_.notify_one();
-                    }
+                    if (!job) continue;  // woke after that job finished
+                    work(*job);
+                    job->users.fetch_sub(1, std::memory_order_release);
                 }
             });
         }
@@ -103,10 +120,7 @@ private:
     std::vector<std::thread> workers_;
     std::mutex m_, run_mutex_;
     std::condition_variable cv_, done_cv_;
-    const std::function<void(std::size_t)>* job_ = nullptr;
-    std::size_t chunks_ = 0;
-    std::atomic<std::size_t> next_{0};
-    std::atomic<int> active_{0};
+    Job* current_ = nullptr;
     std::atomic<std::uint64_t> generation_{0};
     bool quit_ = false;
     std::atomic<bool> quit_flag_{false};
