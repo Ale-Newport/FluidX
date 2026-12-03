@@ -161,7 +161,17 @@ std::vector<Probe> SimRunner::probes() const {
 
 void SimRunner::set_streamline_seeds(std::vector<Vec3> seeds) {
     std::lock_guard lock(mu_);
-    seeds_ = std::move(seeds);
+    seeds_ = seeds;
+    // Retrace on the current state as well, so new seeds show while paused and not only after the next frame.
+    commands_.push_back([this, seeds = std::move(seeds)] {
+        std::shared_ptr<const Frame> current = latest();
+        if (!solver_ || !current) return;
+        auto f = std::make_shared<Frame>(*current);
+        f->streamlines = trace_streamlines(seeds);
+        std::lock_guard l(mu_);
+        latest_ = std::move(f);
+    });
+    cv_.notify_all();
 }
 
 std::shared_ptr<const Frame> SimRunner::latest() const {
@@ -228,6 +238,14 @@ void SimRunner::rebuild() {
     if (solver_) publish();
 }
 
+std::vector<std::vector<Vec3>> SimRunner::trace_streamlines(const std::vector<Vec3>& seeds) const {
+    const SceneSetup& st = worker_scene_.setup;
+    Real h = std::max(st.resolution, (st.domain_max[0] - st.domain_min[0]) / 300);
+    std::vector<std::vector<Vec3>> lines;
+    for (const Vec3& seed : seeds) lines.push_back(trace_streamline(*solver_, seed, st.domain_min, st.domain_max, h));
+    return lines;
+}
+
 void SimRunner::publish() {
     auto f = std::make_shared<Frame>();
     f->index = frame_index_;
@@ -267,9 +285,7 @@ void SimRunner::publish() {
         seeds = seeds_;
         probes = probes_;
     }
-    const SceneSetup& st = worker_scene_.setup;
-    Real h = std::max(st.resolution, (st.domain_max[0] - st.domain_min[0]) / 300);
-    for (const Vec3& seed : seeds) f->streamlines.push_back(trace_streamline(*solver_, seed, st.domain_min, st.domain_max, h));
+    f->streamlines = trace_streamlines(seeds);
 
     std::lock_guard lock(mu_);
     if (frame_index_ > 0) history_.add(f->diagnostics);

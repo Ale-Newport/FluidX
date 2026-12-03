@@ -98,6 +98,23 @@ TEST_CASE("Streamlines follow a uniform channel flow", "[threads]") {
     CHECK(std::abs(line.front()[1] - 0.05f) < 0.05f);
 }
 
+TEST_CASE("New streamline seeds are traced at once while paused", "[threads]") {
+    SimRunner r;
+    r.load(scene_file("cylinder_vortex_street_2d.json"));
+    r.step(5);
+    REQUIRE(r.wait_idle(600));
+    const auto before = r.latest();
+    REQUIRE(before->streamlines.empty());
+    r.set_streamline_seeds({Vec3{0.1f, 0.05f, 0}, Vec3{0.1f, 0.35f, 0}});
+    REQUIRE(r.wait_idle(600));
+    auto f = r.latest();
+    CHECK(f->index == before->index);  // same state, no extra step
+    CHECK(f->streamlines.size() == 2);
+    r.set_streamline_seeds({});
+    REQUIRE(r.wait_idle(600));
+    CHECK(r.latest()->streamlines.empty());
+}
+
 TEST_CASE("Particle sets carry a colour for every material index") {
     for (const char* name : {"dam_break_2d.json", "floating_crates_2d.json", "sand_pile_pbf_2d.json"}) {
         Scene s = scene_file(name);
