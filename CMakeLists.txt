@@ -43,7 +43,11 @@ set(FX_CORE_SOURCES
   src/fluidx/solver.cpp
   src/fluidx/geometry/mesh.cpp
   src/fluidx/geometry/shape.cpp
+  src/fluidx/solvers/rigid.cpp
+  src/fluidx/solvers/registry.cpp
+  src/fluidx/solvers/sph.cpp
   src/fluidx/scene/scene.cpp
+  src/fluidx/io/export.cpp
 )
 
 add_library(fluidx_core STATIC ${FX_CORE_SOURCES})
@@ -54,9 +58,14 @@ set_target_properties(fluidx_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 find_package(Threads REQUIRED)
 target_link_libraries(fluidx_core PUBLIC Threads::Threads)
 
+add_executable(fluidx-cli cli/main.cpp)
+target_link_libraries(fluidx-cli PRIVATE fluidx_core fx_warnings)
+set_target_properties(fluidx-cli PROPERTIES OUTPUT_NAME fluidx)
+
 if(FLUIDX_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
 endif()
 
-
+install(TARGETS fluidx-cli RUNTIME DESTINATION bin)
+install(DIRECTORY scenes/ DESTINATION share/fluidx/scenes)
