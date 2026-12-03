@@ -1,0 +1,3 @@
+title: FluidX
+description: Physics and fluid simulation laboratory in C++ with validated solvers, a desktop lab, a CLI and Python bindings.
+theme: jekyll-theme-cayman
