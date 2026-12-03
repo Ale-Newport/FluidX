@@ -1,0 +1,85 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Sod shock tube",
+  "category": "Compressible",
+  "complexity": "basic",
+  "hardware": "laptop",
+  "description": "Sod's Riemann problem: gas at rest with density 1 and pressure 1 on the left, density 0.125 and pressure 0.1 on the right. Removing the diaphragm launches a shock and a contact to the right and a rarefaction to the left.",
+  "instructions": "Show 'density' or 'pressure' along the tube. Run to t = 0.2 and compare the positions of the waves with the exact solution in 'What to expect'. Raise the resolution to sharpen them.",
+  "expected": "At t = 0.2 (gamma 1.4): rarefaction from x = 0.263 to 0.486, contact at 0.686, shock at 0.850. The plateaus have p = 0.303, density 0.426 left of the contact and 0.266 between contact and shock (Toro 2009, Table 4.2 test 1).",
+  "assumptions": [
+    "Dimensionless units (gas constant 1)",
+    "Second-order MUSCL-Hancock with HLLC fluxes: the shock spreads over 2-3 cells and the contact over more"
+  ],
+  "references": [
+    "Sod, G. A. (1978). A survey of several finite difference methods for systems of nonlinear hyperbolic conservation laws. J. Comput. Phys. 27.",
+    "Toro, E. F. (2009). Riemann Solvers and Numerical Methods for Fluid Dynamics, 3rd ed. Springer."
+  ],
+  "frame_dt": 0.004,
+  "duration": 0.2,
+  "solver": {
+    "type": "euler",
+    "dim": 2,
+    "resolution": 0.0025,
+    "gravity": [
+      0,
+      0
+    ],
+    "params": {
+      "gas_constant": 1,
+      "ambient_density": 1,
+      "ambient_temperature": 1,
+      "gamma": 1.4,
+      "boundary_x": 0
+    }
+  },
+  "domain": {
+    "min": [
+      0,
+      0
+    ],
+    "max": [
+      1,
+      0.02
+    ]
+  },
+  "objects": [
+    {
+      "name": "high pressure",
+      "role": "fluid",
+      "material": "air",
+      "shape": "box",
+      "center": [
+        0.25,
+        0.01
+      ],
+      "size": [
+        0.5,
+        0.02
+      ],
+      "density": 1,
+      "temperature": 1
+    },
+    {
+      "name": "low pressure",
+      "role": "fluid",
+      "material": "air",
+      "shape": "box",
+      "center": [
+        0.75,
+        0.01
+      ],
+      "size": [
+        0.5,
+        0.02
+      ],
+      "density": 0.125,
+      "temperature": 0.8
+    }
+  ],
+  "display": {
+    "field": "density",
+    "colormap": "viridis"
+  }
+}
