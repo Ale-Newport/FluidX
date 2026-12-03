@@ -11,6 +11,11 @@ const std::vector<MethodInfo>& methods() {
          "Liquids",
          {2, 3},
          "Smoothed particle hydrodynamics with Tait equation of state, multi-fluid, heat and two-way rigid coupling"},
+        {"pbf",
+         "Position Based Fluids",
+         "Liquids",
+         {2, 3},
+         "Unified position-based particles: incompressible fluid, XPBD soft bodies, shape-matched rigid bodies, granular contact"},
     };
     return m;
 }
