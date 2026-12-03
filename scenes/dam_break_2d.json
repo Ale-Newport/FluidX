@@ -7,7 +7,7 @@
   "hardware": "laptop",
   "description": "A water column collapses under gravity and runs along the floor until it hits the far wall (Martin & Moyce 1952 geometry).",
   "instructions": "Press Space to play. Switch the colour channel to pressure to see the hydrostatic gradient; compare the surge front with the reference curve in the Charts panel.",
-  "expected": "The surge front reaches x/a = 2 at t*sqrt(2g/a) ~ 1.2 and x/a = 3 at ~1.9 (Martin & Moyce). A plunging wave forms after the impact on the right wall.",
+  "expected": "The surge front reaches x/a = 2 at t*sqrt(2g/a) ~ 1.5 and x/a = 3 at ~ 2.4, a little ahead of Martin & Moyce's measurements (about 1.75 and 2.5), as simulations of this experiment usually are. A plunging wave forms after the impact on the right wall.",
   "assumptions": ["Weakly compressible fluid (density error ~1%)", "Laminar viscosity plus small artificial viscosity", "Air is not simulated"],
   "references": ["Martin, J. C. & Moyce, W. J. (1952). An experimental study of the collapse of liquid columns on a rigid horizontal plane. Phil. Trans. R. Soc. A 244, 312-324."],
   "frame_dt": 0.0166667,

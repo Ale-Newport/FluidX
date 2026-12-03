@@ -1,4 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
+# Must precede project(). The app bundle declares the same minimum in its Info.plist.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Oldest macOS the binaries run on")
 project(FluidX VERSION 0.1.0 DESCRIPTION "Physics and fluid simulation laboratory" LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)

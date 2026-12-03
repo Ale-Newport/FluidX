@@ -2,7 +2,12 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cmath>
+#include <string>
+
 #include "fluidx/core/parallel.hpp"
+#include "fluidx/scene/scene.hpp"
 #include "fluidx/solvers/solvers.hpp"
 
 using namespace fx;
@@ -90,6 +95,28 @@ TEST_CASE("SPH conserves mass and is deterministic across thread counts", "[sph]
     a->advance(1.0 / 60);
     c->advance(1.0 / 60);
     REQUIRE(a->state_hash() == c->state_hash());
+}
+
+TEST_CASE("SPH dam break surge front follows Martin & Moyce", "[sph][validation]") {
+    // The bundled scene: a 0.3 m x 0.6 m column (n^2 = 2). Z = front / a against T = t sqrt(2 g / a), read from
+    // Martin & Moyce's (1952) plot. Simulations run a little ahead of the experiment, whose gate took time to open.
+    Scene sc = load_scene(std::string(FLUIDX_SOURCE_DIR) + "/scenes/dam_break_2d.json");
+    auto solver = make_solver(sc.solver, sc.setup, "cpu");
+    const double a = 0.3, g = 9.81;
+    const std::pair<double, double> reference[] = {{1.83, 2.11}, {2.51, 3.00}};
+    for (auto [T, Z] : reference) {
+        const double t = T * std::sqrt(a / (2 * g));
+        while (solver->time() + 1e-9 < t) solver->advance(std::min(sc.frame_dt, t - solver->time()));
+        auto pv = solver->particles().front();
+        std::vector<Real> xs;
+        for (std::size_t i = 0; i < pv.count; ++i)
+            if (pv.positions[2 * i + 1] < 0.1 * a) xs.push_back(pv.positions[2 * i]);
+        REQUIRE(xs.size() > 20);
+        std::sort(xs.begin(), xs.end());
+        const double front = xs[xs.size() * 995 / 1000] / a;  // 99.5th percentile: ignores the odd splashed particle
+        CHECK(front > Z * 0.95);
+        CHECK(front < Z * 1.15);
+    }
 }
 
 TEST_CASE("Rigid body free fall follows y0 - g t^2 / 2", "[rigid][validation]") {
