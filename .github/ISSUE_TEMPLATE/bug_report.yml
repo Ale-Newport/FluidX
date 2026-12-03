@@ -1,0 +1,43 @@
+name: Bug report
+description: Something crashes, fails to build, or simulates wrongly.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: A scene file (or the name of a bundled one), the command or the steps in the laboratory. Attach files if you can.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FluidX version or commit
+      description: "`fluidx version`, or the commit you built."
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      placeholder: macOS 15 on M2, Ubuntu 24.04 with GCC 14, Windows 11 with MSVC 2022, ...
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Backend
+      options: [cpu, metal, not applicable]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output
+      description: Error messages, solver warnings or the build log.
+      render: text
