@@ -1,0 +1,16 @@
+{
+  "format": "fluidx-scene", "version": 1,
+  "name": "Sand pile, granular PBF (2D)",
+  "category": "Solids & granular", "complexity": "basic", "hardware": "laptop",
+  "description": "A column of sand grains collapses into a pile. Grains interact through contact constraints with Coulomb friction (unified particle physics), so the pile's slope is set by the friction coefficient.",
+  "instructions": "Change 'granular_friction' and restart: higher friction gives a steeper pile. Compare with the MPM sand pile, which uses a continuum Drucker-Prager model.",
+  "expected": "A heap forms with a repose angle that increases with friction; for mu = 0.6 the slope is roughly 25-35 degrees.",
+  "assumptions": ["Grains are equal spheres of one particle spacing", "Static and kinetic friction are equal", "No cohesion or air drag"],
+  "references": ["Macklin et al. (2014) Unified Particle Physics for Real-Time Applications, ACM TOG 33(4), sec. 5"],
+  "frame_dt": 0.0166667, "duration": 4,
+  "solver": {"type": "pbf", "dim": 2, "resolution": 0.01, "params": {"iterations": 6, "substeps": 4, "granular_friction": 0.6}},
+  "domain": {"min": [0, 0], "max": [1.2, 0.6]},
+  "objects": [
+    {"name": "sand column", "role": "fluid", "material": "sand", "shape": "box", "center": [0.6, 0.2], "size": [0.16, 0.4]}
+  ]
+}
