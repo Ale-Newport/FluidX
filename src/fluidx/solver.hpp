@@ -2,6 +2,8 @@
 // solvers are built from. Units are SI throughout (m, s, kg, K, Pa).
 #pragma once
 
+#include <cmath>
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -244,8 +246,9 @@ protected:
 inline constexpr std::size_t kMaxParticles = 8'000'000;
 inline constexpr int kMaxSubstepsPerFrame = 4000;
 
-// Generic adaptive time stepping helper: runs substeps of size min(stable_dt(), remaining).
-// Returns the number of substeps taken.
+// Generic adaptive time stepping helper: splits what is left of the frame into equal substeps no larger
+// than stable_dt(), so the frame never ends in a sliver (position-based solvers derive v = dx / dt and
+// would amplify any correction made in a tiny step). Returns the number of substeps taken.
 template <class StableDt, class Step>
 int run_substeps(double frame_dt, StableDt&& stable_dt, Step&& step, const std::atomic<bool>* cancel, double& last_dt,
                  std::vector<std::string>* warnings = nullptr) {
@@ -253,8 +256,8 @@ int run_substeps(double frame_dt, StableDt&& stable_dt, Step&& step, const std::
     int n = 0;
     while (remaining > 1e-12 && n < kMaxSubstepsPerFrame) {
         if (cancel && cancel->load(std::memory_order_relaxed)) break;
-        double dt = std::min(remaining, stable_dt());
-        if (!(dt > 0)) dt = remaining;
+        double stable = stable_dt();
+        double dt = stable > 0 ? remaining / std::ceil(remaining / stable - 1e-9) : remaining;
         step(dt);
         last_dt = dt;
         remaining -= dt;
