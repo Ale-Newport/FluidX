@@ -31,6 +31,11 @@ const std::vector<MethodInfo>& methods() {
          "Gases & fire",
          {2, 3},
          "Boussinesq gas with heat diffusion, vorticity confinement, combustion of static fuel and water-mist extinguishing"},
+        {"mpm",
+         "Material Point Method",
+         "Solids & granular",
+         {2, 3},
+         "MLS-MPM with elastic, snow, sand (Drucker-Prager) and fluid materials; rigid bodies coupled two-way through the grid"},
         {"euler",
          "Compressible Euler",
          "Compressible",
@@ -47,6 +52,7 @@ std::unique_ptr<Solver> make_solver(const std::string& id, const SceneSetup& s, 
     if (id == "flip") return make_flip(s);
     if (id == "eulerian") return make_eulerian(s);
     if (id == "smoke") return make_smoke(s);
+    if (id == "mpm") return make_mpm(s);
     if (id == "euler") return make_euler(s);
     std::string valid;
     for (const auto& m : methods()) valid += " " + m.id;

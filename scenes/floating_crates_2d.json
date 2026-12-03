@@ -1,0 +1,23 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Crates and a jelly cube dropped into water (2D, MPM)",
+  "category": "Coupling",
+  "complexity": "intermediate",
+  "hardware": "laptop",
+  "description": "A wooden crate, a stone block and an elastic jelly cube fall into a tank. Rigid bodies couple two-way with the MPM water through the grid, so the wood floats and the stone sinks by Archimedes' principle.",
+  "instructions": "Watch 'body 0 height' and 'body 1 height' in the charts. Change the crate's density in the inspector to make it sink.",
+  "expected": "Splashes from each impact; the wood (600 kg/m^3) settles with about 60% of its height under water, the stone rests on the floor, the jelly wobbles and sinks slowly (1050 kg/m^3).",
+  "assumptions": ["Water is weakly compressible (bulk modulus 2e5 Pa, scaled down for speed)", "Rigid contacts with walls use sequential impulses"],
+  "references": ["Hu, Y. et al. (2018). A moving least squares material point method with displacement discontinuity and two-way rigid body coupling. ACM TOG 37(4)."],
+  "frame_dt": 0.0166667,
+  "duration": 5,
+  "solver": {"type": "mpm", "dim": 2, "resolution": 0.015, "params": {}},
+  "domain": {"min": [0, 0], "max": [2, 1.2]},
+  "objects": [
+    {"name": "water", "role": "fluid", "material": "water", "shape": "box", "center": [1.0, 0.22], "size": [1.94, 0.4]},
+    {"name": "crate", "role": "rigid", "material": "wood", "shape": "box", "center": [0.5, 0.85], "size": [0.2, 0.14], "rotation": [0, 0, 15]},
+    {"name": "stone", "role": "rigid", "material": "concrete", "density": 2600, "shape": "box", "center": [1.0, 1.0], "size": [0.12, 0.12]},
+    {"name": "jelly", "role": "soft", "material": "jelly", "shape": "box", "center": [1.5, 0.8], "size": [0.16, 0.16]}
+  ]
+}
