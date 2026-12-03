@@ -125,15 +125,17 @@ public:
         substeps_ = 0;
         while ((static_cast<double>(steps_) + 0.5) * dt_ <= target_) {
             if (cancelled()) break;
-            if (gpu_) {
-                gpu_->step();
-                gpu_->download_links(links_);  // forces every step for the lift spectrum
+            int batch = 1;
+            if (gpu_) {  // several steps per GPU submission; forces are sampled at the end of each batch
+                batch = static_cast<int>(std::clamp<double>(std::floor(target_ / dt_ + 0.5) - static_cast<double>(steps_), 1, 16));
+                gpu_->step(batch);
+                gpu_->download_links(links_);
             } else {
                 lbm_step_cpu(lat_, links_, f_, f_in_, rho_, u_);
             }
+            steps_ += batch;
+            substeps_ += batch;
             record_forces();
-            ++steps_;
-            ++substeps_;
         }
         if (gpu_) gpu_->download_macroscopic(rho_, u_);
         double stream_ms = ms_since(t0);
@@ -181,11 +183,13 @@ public:
                 d.values.push_back({"Strouhal number", st});
             }
             for (std::size_t k = 0; k < bodies_.size(); ++k)
-                if (static_cast<int>(k) != reference_body_) d.values.push_back({"drag on " + bodies_[k].name + " [N]", bodies_[k].force[0]});
+                if (static_cast<int>(k) != reference_body_)
+                    d.values.push_back({"drag on " + bodies_[k].name + " [N]", bodies_[k].force[0]});
         }
         d.timings_ms = timings_;
         d.warnings = warnings_;
-        if (umax * std::sqrt(3.0) > 0.4) d.warnings.push_back("lattice Mach number above 0.4: compressibility errors; lower 'lattice_velocity'");
+        if (umax * std::sqrt(3.0) > 0.4)
+            d.warnings.push_back("lattice Mach number above 0.4: compressibility errors; lower 'lattice_velocity'");
         if (!std::isfinite(mass)) d.warnings.push_back("simulation diverged (non-finite density)");
         return d;
     }
@@ -241,21 +245,24 @@ public:
     }
 
     std::vector<ParamSpec> param_specs() const override {
-        return {{"inflow", "Inflow speed", "m/s", "Mean velocity at the inlet (x = min); reference speed for coefficients", inflow_,
-                 -1000, 1000, false},
-                {"viscosity", "Kinematic viscosity", "m^2/s", "Air is 1.5e-5; sets the Reynolds number", nu_, 1e-7, 10, false},
-                {"lattice_velocity", "Lattice velocity", "", "Cells per step at the peak speed (sets dt); Mach = sqrt(3) x this", 0.1, 0.01,
-                 0.3, false},
-                {"smagorinsky", "Smagorinsky constant", "", "Subgrid turbulence model (0 = direct simulation)", smagorinsky_, 0, 0.3, true},
-                {"inflow_profile", "Inflow profile", "", "0 uniform, 1 parabolic (channel flow)", static_cast<double>(profile_), 0, 1, false},
-                {"boundary_x", "Streamwise boundary", "", "0 wind tunnel (inlet/outlet), 1 periodic", static_cast<double>(lat_.boundary_x), 0, 1, false},
-                {"walls", "Side walls", "", "0 free-slip, 1 no-slip, 2 periodic", static_cast<double>(lat_.walls), 0, 2, false},
-                {"reference_area", "Reference area", "m^2", "3D only: area for Cd and Cl (0 = frontal area of the body)", ref_area_, 0, 1e8,
-                 true},
-                {"reference_length", "Reference length", "m",
-                 "Length for Re and St, and for Cd, Cl in 2D (0 = body height across the flow; in 3D the equivalent diameter)", ref_length_, 0,
-                 1e4, true},
-                {"reference_body", "Reference body", "", "Index of the obstacle the coefficients refer to", static_cast<double>(reference_body_), 0, 254, true}};
+        return {
+            {"inflow", "Inflow speed", "m/s", "Mean velocity at the inlet (x = min); reference speed for coefficients", inflow_, -1000,
+             1000, false},
+            {"viscosity", "Kinematic viscosity", "m^2/s", "Air is 1.5e-5; sets the Reynolds number", nu_, 1e-7, 10, false},
+            {"lattice_velocity", "Lattice velocity", "", "Cells per step at the peak speed (sets dt); Mach = sqrt(3) x this", 0.1, 0.01,
+             0.3, false},
+            {"smagorinsky", "Smagorinsky constant", "", "Subgrid turbulence model (0 = direct simulation)", smagorinsky_, 0, 0.3, true},
+            {"inflow_profile", "Inflow profile", "", "0 uniform, 1 parabolic (channel flow)", static_cast<double>(profile_), 0, 1, false},
+            {"boundary_x", "Streamwise boundary", "", "0 wind tunnel (inlet/outlet), 1 periodic", static_cast<double>(lat_.boundary_x), 0,
+             1, false},
+            {"walls", "Side walls", "", "0 free-slip, 1 no-slip, 2 periodic", static_cast<double>(lat_.walls), 0, 2, false},
+            {"reference_area", "Reference area", "m^2", "3D only: area for Cd and Cl (0 = frontal area of the body)", ref_area_, 0, 1e8,
+             true},
+            {"reference_length", "Reference length", "m",
+             "Length for Re and St, and for Cd, Cl in 2D (0 = body height across the flow; in 3D the equivalent diameter)", ref_length_, 0,
+             1e4, true},
+            {"reference_body", "Reference body", "", "Index of the obstacle the coefficients refer to",
+             static_cast<double>(reference_body_), 0, 254, true}};
     }
     ParamResult set_param(const std::string& key, double value) override {
         for (const ParamSpec& p : param_specs()) {
@@ -427,7 +434,7 @@ private:
             for (int d = 0; d < D; ++d) bodies_[l.owner - 1u].force[d] += static_cast<Real>(l.momentum[d] * scale);
         if (!bodies_.empty()) {
             const Body& b = bodies_[static_cast<std::size_t>(std::clamp<int>(reference_body_, 0, static_cast<int>(bodies_.size()) - 1))];
-            history_.push_back({time() + dt_, b.force[1], b.force[0]});
+            history_.push_back({time(), b.force[1], b.force[0]});
             if (history_.size() > 400000) history_.erase(history_.begin(), history_.begin() + 200000);
         }
     }
@@ -435,7 +442,8 @@ private:
     // Mean drag and lift coefficients over the second half of the record, and the Strouhal number from the
     // dominant frequency of the lift there (Hann-windowed DFT scan; 0 until three periods are recorded).
     std::tuple<double, double, double> shedding(double q, double L) const {
-        if (history_.size() < 64) return {history_.empty() ? 0 : history_.back().drag / q, history_.empty() ? 0 : history_.back().lift / q, 0};
+        if (history_.size() < 64)
+            return {history_.empty() ? 0 : history_.back().drag / q, history_.empty() ? 0 : history_.back().lift / q, 0};
         const std::size_t half = history_.size() / 2, n = history_.size() - half;
         double mean_lift = 0, mean_drag = 0;
         for (std::size_t i = half; i < history_.size(); ++i) {
@@ -641,10 +649,10 @@ void lbm_step_cpu(const LatticeSetup<D>& lat, std::vector<WallLink>& links, std:
     });
 }
 
-template void lbm_step_cpu<2>(const LatticeSetup<2>&, std::vector<WallLink>&, std::vector<float>&, std::vector<float>&,
-                              std::vector<float>&, std::vector<float>&);
-template void lbm_step_cpu<3>(const LatticeSetup<3>&, std::vector<WallLink>&, std::vector<float>&, std::vector<float>&,
-                              std::vector<float>&, std::vector<float>&);
+template void lbm_step_cpu<2>(const LatticeSetup<2>&, std::vector<WallLink>&, std::vector<float>&, std::vector<float>&, std::vector<float>&,
+                              std::vector<float>&);
+template void lbm_step_cpu<3>(const LatticeSetup<3>&, std::vector<WallLink>&, std::vector<float>&, std::vector<float>&, std::vector<float>&,
+                              std::vector<float>&);
 
 #if !FLUIDX_HAS_METAL
 template <int D>

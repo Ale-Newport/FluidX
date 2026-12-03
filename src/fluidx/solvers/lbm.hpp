@@ -29,12 +29,11 @@ struct Lattice<2> {  // D2Q9
 template <>
 struct Lattice<3> {  // D3Q19
     static constexpr int Q = 19;
-    static constexpr int c[19][3] = {{0, 0, 0},  {1, 0, 0},  {-1, 0, 0}, {0, 1, 0},   {0, -1, 0}, {0, 0, 1},  {0, 0, -1},
+    static constexpr int c[19][3] = {{0, 0, 0},  {1, 0, 0},   {-1, 0, 0}, {0, 1, 0},   {0, -1, 0}, {0, 0, 1},   {0, 0, -1},
                                      {1, 1, 0},  {-1, -1, 0}, {1, 0, 1},  {-1, 0, -1}, {0, 1, 1},  {0, -1, -1}, {1, -1, 0},
-                                     {-1, 1, 0}, {1, 0, -1}, {-1, 0, 1}, {0, 1, -1},  {0, -1, 1}};
-    static constexpr double w[19] = {1.0 / 3,  1.0 / 18, 1.0 / 18, 1.0 / 18, 1.0 / 18, 1.0 / 18, 1.0 / 18,
-                                     1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36,
-                                     1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36};
+                                     {-1, 1, 0}, {1, 0, -1},  {-1, 0, 1}, {0, 1, -1},  {0, -1, 1}};
+    static constexpr double w[19] = {1.0 / 3,  1.0 / 18, 1.0 / 18, 1.0 / 18, 1.0 / 18, 1.0 / 18, 1.0 / 18, 1.0 / 36, 1.0 / 36, 1.0 / 36,
+                                     1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36, 1.0 / 36};
     static constexpr int opp[19] = {0, 2, 1, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11, 14, 13, 16, 15, 18, 17};
     static double equilibrium(int q, double rho, const Vec<3>& u) {
         double cu = c[q][0] * u[0] + c[q][1] * u[1] + c[q][2] * u[2], uu = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
@@ -52,17 +51,17 @@ struct LatticeSetup {
     int boundary_x = 0;               // 0 inlet/outlet, 1 periodic
     int walls = 0;                    // 0 free-slip, 1 no-slip, 2 periodic
     double tau0 = 0.6, smagorinsky = 0, inflow = 0;
-    int sponge = 0;  // outlet sponge: tau ramps up to 1 over the last `sponge` columns (wind tunnel only)
+    int sponge = 0;                 // outlet sponge: tau ramps up to 1 over the last `sponge` columns (wind tunnel only)
     std::array<double, D> force{};  // body acceleration
 };
 
 // A lattice link from fluid cell `cell` whose upstream neighbour (cell - c_q) is solid.
 struct WallLink {
     std::uint32_t cell = 0;
-    std::uint8_t q = 0, owner = 0;  // direction arriving at `cell`; obstacle index + 1
-    float qw = 0.5f;                // fluid fraction of the link (Bouzidi)
-    std::int64_t behind = -1;       // fluid cell at cell + c_q, or -1
-    std::array<float, 3> wall_u{};  // wall velocity, lattice units
+    std::uint8_t q = 0, owner = 0;    // direction arriving at `cell`; obstacle index + 1
+    float qw = 0.5f;                  // fluid fraction of the link (Bouzidi)
+    std::int64_t behind = -1;         // fluid cell at cell + c_q, or -1
+    std::array<float, 3> wall_u{};    // wall velocity, lattice units
     std::array<float, 3> momentum{};  // momentum given to the wall during the last step
 };
 
@@ -80,7 +79,7 @@ public:
     virtual ~LbmKernels() = default;
     // Copies the setup, wall links and populations to the device (again after a checkpoint load).
     virtual void upload(const LatticeSetup<D>& lat, const std::vector<WallLink>& links, const std::vector<float>& f) = 0;
-    virtual void step() = 0;
+    virtual void step(int count) = 0;  // `count` time steps in one submission
     virtual void download(std::vector<float>& f) = 0;
     virtual void download_macroscopic(std::vector<float>& rho, std::vector<float>& u) = 0;
     virtual void download_links(std::vector<WallLink>& links) = 0;
