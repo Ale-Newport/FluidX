@@ -91,7 +91,7 @@ target_link_libraries(fluidx_app_core PUBLIC fluidx_core PRIVATE fx_stb fx_warni
 if(FLUIDX_BUILD_APP)
   add_library(fx_glad STATIC third_party/glad/src/gl.c)
   target_include_directories(fx_glad SYSTEM PUBLIC third_party/glad/include)
-  add_executable(fluidx-lab app/main.cpp app/ui/lab.cpp app/ui/panels.cpp app/ui/renderer.cpp app/ui/gl.cpp)
+  add_executable(fluidx-lab app/main.cpp app/ui/lab.cpp app/ui/panels.cpp app/ui/editor.cpp app/ui/renderer.cpp app/ui/gl.cpp)
   target_link_libraries(fluidx-lab PRIVATE fluidx_app_core fx_imgui fx_glad fx_warnings)
   # Fallback location of the bundled scenes when running from the build tree.
   target_compile_definitions(fluidx-lab PRIVATE FLUIDX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
