@@ -1,0 +1,27 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {"name": "base", "hidden": true, "generator": "Ninja", "binaryDir": "${sourceDir}/build/${presetName}"},
+    {"name": "release", "inherits": "base", "displayName": "Release (app, tests)", "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}},
+    {"name": "debug", "inherits": "base", "displayName": "Debug", "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}},
+    {"name": "headless", "inherits": "base", "displayName": "Headless (no GUI): core, CLI, tests",
+     "cacheVariables": {"CMAKE_BUILD_TYPE": "Release", "FLUIDX_BUILD_APP": "OFF"}},
+    {"name": "asan", "inherits": "base", "displayName": "Address + UB sanitizers",
+     "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "FLUIDX_BUILD_APP": "OFF", "FLUIDX_SANITIZE": "address;undefined"}},
+    {"name": "tsan", "inherits": "base", "displayName": "Thread sanitizer",
+     "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "FLUIDX_BUILD_APP": "OFF", "FLUIDX_SANITIZE": "thread"}}
+  ],
+  "buildPresets": [
+    {"name": "release", "configurePreset": "release"},
+    {"name": "debug", "configurePreset": "debug"},
+    {"name": "headless", "configurePreset": "headless"},
+    {"name": "asan", "configurePreset": "asan"},
+    {"name": "tsan", "configurePreset": "tsan"}
+  ],
+  "testPresets": [
+    {"name": "release", "configurePreset": "release", "output": {"outputOnFailure": true}},
+    {"name": "headless", "configurePreset": "headless", "output": {"outputOnFailure": true}},
+    {"name": "asan", "configurePreset": "asan", "output": {"outputOnFailure": true}},
+    {"name": "tsan", "configurePreset": "tsan", "output": {"outputOnFailure": true}}
+  ]
+}

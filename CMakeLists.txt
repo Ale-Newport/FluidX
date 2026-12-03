@@ -1,0 +1,58 @@
+cmake_minimum_required(VERSION 3.24)
+project(FluidX VERSION 0.1.0 DESCRIPTION "Physics and fluid simulation laboratory" LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+option(FLUIDX_BUILD_APP "Build the desktop laboratory (GLFW + OpenGL + Dear ImGui)" OFF)
+option(FLUIDX_BUILD_TESTS "Build the test suite" ON)
+option(FLUIDX_BUILD_PYTHON "Build the Python module" OFF)
+option(FLUIDX_METAL "Enable the Metal compute backend (Apple only)" ${APPLE})
+option(FLUIDX_WERROR "Treat warnings as errors" OFF)
+set(FLUIDX_SANITIZE "" CACHE STRING "Sanitizers to enable, e.g. address;undefined or thread")
+
+if(NOT APPLE)
+  set(FLUIDX_METAL OFF)
+endif()
+
+include(cmake/Dependencies.cmake)
+
+# Warnings for our own code only.
+add_library(fx_warnings INTERFACE)
+if(MSVC)
+  target_compile_options(fx_warnings INTERFACE /W4 /permissive- /bigobj $<$<BOOL:${FLUIDX_WERROR}>:/WX>)
+  target_compile_definitions(fx_warnings INTERFACE _USE_MATH_DEFINES NOMINMAX)
+else()
+  target_compile_options(fx_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wno-unused-parameter
+                         $<$<BOOL:${FLUIDX_WERROR}>:-Werror>)
+endif()
+
+if(FLUIDX_SANITIZE AND NOT MSVC)
+  string(REPLACE ";" "," _san "${FLUIDX_SANITIZE}")
+  add_compile_options(-fsanitize=${_san} -fno-omit-frame-pointer -g)
+  add_link_options(-fsanitize=${_san})
+endif()
+
+set(FX_CORE_SOURCES
+  src/fluidx/core/parallel.cpp
+)
+
+add_library(fluidx_core STATIC ${FX_CORE_SOURCES})
+target_include_directories(fluidx_core PUBLIC src)
+target_link_libraries(fluidx_core PUBLIC nlohmann_json::nlohmann_json PRIVATE fx_cgltf fx_stb fx_warnings)
+target_compile_definitions(fluidx_core PUBLIC FLUIDX_VERSION="${PROJECT_VERSION}")
+set_target_properties(fluidx_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+find_package(Threads REQUIRED)
+target_link_libraries(fluidx_core PUBLIC Threads::Threads)
+
+if(FLUIDX_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
+
+
