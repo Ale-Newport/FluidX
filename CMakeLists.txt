@@ -40,6 +40,8 @@ endif()
 
 set(FX_CORE_SOURCES
   src/fluidx/core/parallel.cpp
+  src/fluidx/geometry/mesh.cpp
+  src/fluidx/geometry/shape.cpp
 )
 
 add_library(fluidx_core STATIC ${FX_CORE_SOURCES})
