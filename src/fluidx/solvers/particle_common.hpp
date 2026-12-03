@@ -35,6 +35,16 @@ struct ParticleSystem {
     std::vector<Vec<D>> x, v;
     std::vector<Real> T;            // temperature (K)
     std::vector<std::uint8_t> mat;  // index into materials
+    std::vector<int> group;         // -1 = fluid, >= 0 = soft-body index (solvers that support soft bodies)
+    bool accept_soft = false;       // set before init() by solvers that simulate Role::Soft
+    bool rigid_as_groups = false;   // seed Role::Rigid objects as particle groups (shape matching) instead of RigidBody
+    int soft_bodies = 0;
+    struct RigidGroup {
+        int group;
+        Shape shape;
+        Vec3 center_offset;
+    };  // offset of the shape centre from the group COM
+    std::vector<RigidGroup> rigid_groups;
     // Boundary particles: static ones first, then rigid-body samples.
     std::vector<Vec<D>> bx, bv;
     std::vector<Real> bpsi;    // Akinci volume weight (dimensionless, ~1 for a full lattice)
@@ -97,7 +107,14 @@ struct ParticleSystem {
         for (const SceneObject& o : s.objects) {
             switch (o.role) {
                 case Role::Fluid:
-                    seed(o);
+                    seed(o, -1);
+                    break;
+                case Role::Soft:
+                    if (!accept_soft) {
+                        warnings.push_back("soft body '" + o.name + "' is ignored by this solver (use PBF or MPM)");
+                        break;
+                    }
+                    seed(o, soft_bodies++);
                     break;
                 case Role::Obstacle:
                 case Role::Heater: {
@@ -111,7 +128,27 @@ struct ParticleSystem {
                     break;
                 }
                 case Role::Rigid:
-                    bodies.push_back(make_rigid_body(o, D, spacing));
+                    if (rigid_as_groups) {
+                        int g = soft_bodies++;
+                        std::size_t first = x.size();
+                        seed(o, g);
+                        if (x.size() == first)
+                            throw std::invalid_argument("rigid body '" + o.name + "' is smaller than the particle spacing");
+                        Vec<D> com{};
+                        for (std::size_t i = first; i < x.size(); ++i) com += x[i];
+                        com /= static_cast<Real>(x.size() - first);
+                        rigid_groups.push_back({g, o.shape, o.shape.position - to3(com)});
+                        if (o.density > 0) {
+                            // Per-object density override: register a private copy of the material.
+                            Material m = materials[mat[first]];
+                            m.name = o.name + " (" + m.name + ")";
+                            m.density = o.density;
+                            materials.push_back(m);
+                            for (std::size_t i = first; i < x.size(); ++i) mat[i] = static_cast<std::uint8_t>(materials.size() - 1);
+                        }
+                    } else {
+                        bodies.push_back(make_rigid_body(o, D, spacing));
+                    }
                     break;
                 case Role::Emitter: {
                     Emitter e{{}, to_d<D>(o.velocity), material_index(o.material), o.temperature};
@@ -124,7 +161,7 @@ struct ParticleSystem {
                     sinks.push_back(o.shape);
                     break;
                 default:
-                    warnings.push_back("object '" + o.name + "' (" + role_name(o.role) + ") is ignored by particle solvers");
+                    warnings.push_back("object '" + o.name + "' (" + role_name(o.role) + ") is ignored by this solver");
                     break;
             }
         }
@@ -178,7 +215,7 @@ struct ParticleSystem {
         return true;
     }
 
-    void seed(const SceneObject& o) {
+    void seed(const SceneObject& o, int grp) {
         std::uint8_t m = material_index(o.material);
         auto pts = sample_solid_shell(o.shape, D, spacing, 1e9f, to3(lo), to3(hi));
         for (const Vec3& p3 : pts) {
@@ -192,6 +229,7 @@ struct ParticleSystem {
             v.push_back(to_d<D>(o.velocity));
             T.push_back(o.temperature);
             mat.push_back(m);
+            group.push_back(grp);
         }
     }
 
@@ -321,6 +359,7 @@ struct ParticleSystem {
                 v.push_back(e.velocity);
                 T.push_back(e.temperature);
                 mat.push_back(e.mat);
+                group.push_back(-1);
                 emitted_mass += materials[e.mat].density * particle_volume();
                 on_add();
             }
@@ -353,6 +392,7 @@ struct ParticleSystem {
         filter(v);
         filter(T);
         filter(mat);
+        filter(group);
     }
 
     double total_mass() const {
@@ -375,6 +415,7 @@ struct ParticleSystem {
         io.io(v);
         io.io(T);
         io.io(mat);
+        io.io(group);
         io.io(emitted_mass);
         io.io(removed_mass);
         std::uint64_t nb = bodies.size();

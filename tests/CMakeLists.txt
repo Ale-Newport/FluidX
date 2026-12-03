@@ -3,6 +3,7 @@ add_executable(fluidx_tests
   test_geometry.cpp
   test_scene.cpp
   test_sph.cpp
+  test_pbf.cpp
 )
 target_link_libraries(fluidx_tests PRIVATE fluidx_core fx_warnings Catch2::Catch2WithMain)
 target_compile_definitions(fluidx_tests PRIVATE FLUIDX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

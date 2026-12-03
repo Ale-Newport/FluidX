@@ -1,0 +1,106 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Jelly blocks and a crate falling into water (2D)",
+  "category": "Coupled multiphysics",
+  "complexity": "intermediate",
+  "hardware": "laptop",
+  "description": "Two elastic jelly bodies (XPBD lattice springs) and a wooden crate (shape-matched rigid cluster) fall into a water tank simulated with Position Based Fluids. Fluid and solids share one constraint solver: solids count toward the water's density constraint and receive the momentum-conserving reaction, so the water pushes the bodies and the bodies displace the water.",
+  "instructions": "Colour by 'phase' to tell water (-1) from the two jelly bodies (0, 1). Raise 'fracture_strain' above 0 before starting to let the jelly tear on impact.",
+  "expected": "The jelly deforms on impact and settles near neutral buoyancy (jelly 1050 kg/m^3 vs water 1000 kg/m^3); the crate floats with roughly 60% of its height submerged. Total mechanical energy should not grow.",
+  "assumptions": [
+    "PBF enforces incompressibility iteratively; residual compression is reported as density error",
+    "Lattice-spring elasticity approximates a linear elastic solid (Young's modulus mapped to spring stiffness)",
+    "XSPH viscosity approximates physical viscosity"
+  ],
+  "references": [
+    "Macklin & Müller (2013) Position Based Fluids, ACM TOG 32(4)",
+    "Macklin et al. (2014) Unified Particle Physics for Real-Time Applications, ACM TOG 33(4)",
+    "Macklin, Müller & Chentanez (2016) XPBD, MIG"
+  ],
+  "frame_dt": 0.0166667,
+  "duration": 4,
+  "solver": {
+    "type": "pbf",
+    "dim": 2,
+    "resolution": 0.01,
+    "params": {
+      "iterations": 6,
+      "substeps": 4
+    }
+  },
+  "domain": {
+    "min": [
+      0,
+      0
+    ],
+    "max": [
+      1.2,
+      0.9
+    ]
+  },
+  "objects": [
+    {
+      "name": "water",
+      "role": "fluid",
+      "material": "water",
+      "shape": "box",
+      "center": [
+        0.6,
+        0.15
+      ],
+      "size": [
+        1.2,
+        0.3
+      ]
+    },
+    {
+      "name": "jelly A",
+      "role": "soft",
+      "material": "jelly",
+      "shape": "box",
+      "center": [
+        0.35,
+        0.6
+      ],
+      "size": [
+        0.16,
+        0.16
+      ],
+      "velocity": [
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "jelly B",
+      "role": "soft",
+      "material": "jelly",
+      "shape": "sphere",
+      "center": [
+        0.75,
+        0.7
+      ],
+      "radius": 0.08
+    },
+    {
+      "name": "crate",
+      "role": "rigid",
+      "material": "wood",
+      "shape": "box",
+      "center": [
+        0.95,
+        0.55
+      ],
+      "size": [
+        0.12,
+        0.08
+      ],
+      "rotation": [
+        0,
+        0,
+        20
+      ]
+    }
+  ]
+}

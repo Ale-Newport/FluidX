@@ -18,6 +18,7 @@ const std::vector<MethodInfo>& methods() {
 std::unique_ptr<Solver> make_solver(const std::string& id, const SceneSetup& s, const std::string& backend) {
     if (backend != "cpu") throw std::invalid_argument("backend '" + backend + "' is not available for method '" + id + "'");
     if (id == "sph") return make_sph(s);
+    if (id == "pbf") return make_pbf(s);
     std::string valid;
     for (const auto& m : methods()) valid += " " + m.id;
     throw std::invalid_argument("unknown solver type '" + id + "'; available:" + valid);
