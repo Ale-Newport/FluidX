@@ -1,0 +1,177 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Wind-driven forest fire (2D)",
+  "category": "Gases & fire",
+  "complexity": "advanced",
+  "hardware": "laptop",
+  "description": "A continuous canopy of ten crowns is lit at the upwind end. Each burning crown preheats its neighbours by radiation and its wind-tilted plume until they pass their ignition temperature. Over the middle of the stand, a fire-fighting nozzle sprays a water-mist curtain that soaks the crowns beneath it.",
+  "instructions": "Show 'temperature', 'fuel', 'fuel temperature' or 'fuel moisture'. Delete the mist nozzle and restart to let the fire run through; change 'wind' to see how it tilts the flames.",
+  "expected": "The fire front advances crown by crown (fuel left falls steadily) until it reaches the soaked trees under the mist curtain, where it stops: roughly half the fuel survives. Remove the nozzle and the whole stand burns within about 20 s.",
+  "assumptions": [
+    "Fuel cells have their own temperature, heated by the gas and by radiation (30% of heat release) from burning neighbours",
+    "One-step flaming combustion at a steady rate once the fuel passes its ignition temperature",
+    "Boussinesq buoyancy, incompressible gas",
+    "Water mist soaks fuel; burning stops at the moisture of extinction"
+  ],
+  "references": [
+    "Nguyen, D. Q., Fedkiw, R. & Jensen, H. W. (2002). Physically based modeling and animation of fire. SIGGRAPH.",
+    "Rothermel, R. C. (1972). A mathematical model for predicting fire spread in wildland fuels. USDA INT-115."
+  ],
+  "frame_dt": 0.0166667,
+  "duration": 25,
+  "solver": {
+    "type": "smoke",
+    "dim": 2,
+    "resolution": 0.04,
+    "params": {
+      "wind": 1.5
+    }
+  },
+  "domain": {
+    "min": [
+      0,
+      0
+    ],
+    "max": [
+      6.0,
+      2.0
+    ]
+  },
+  "objects": [
+    {
+      "name": "ground",
+      "role": "obstacle",
+      "shape": "box",
+      "center": [
+        3.0,
+        0.05
+      ],
+      "size": [
+        6.0,
+        0.1
+      ]
+    },
+    {
+      "name": "tree 1",
+      "role": "fuel",
+      "shape": "sphere",
+      "center": [
+        0.7,
+        0.5
+      ],
+      "radius": 0.3,
+      "temperature": 900
+    },
+    {
+      "name": "tree 2",
+      "role": "fuel",
+      "shape": "sphere",
+      "center": [
+        1.2,
+        0.56
+      ],
+      "radius": 0.32
+    },
+    {
+      "name": "tree 3",
+      "role": "fuel",
+      "shape": "sphere",
+      "center": [
+        1.7,
+        0.5
+      ],
+      "radius": 0.3
+    },
+    {
+      "name": "tree 4",
+      "role": "fuel",
+      "shape": "sphere",
+      "center": [
+        2.2,
+        0.56
+      ],
+      "radius": 0.32
+    },
+    {
+      "name": "tree 5",
+      "role": "fuel",
+      "shape": "sphere",
+      "center": [
+        2.7,
+        0.5
+      ],
+      "radius": 0.3
+    },
+    {
+      "name": "tree 6",
+      "role": "fuel",
+      "shape": "sphere",
+      "center": [
+        3.2,
+        0.56
+      ],
+      "radius": 0.32
+    },
+    {
+      "name": "tree 7",
+      "role": "fuel",
+      "shape": "sphere",
+      "center": [
+        3.7,
+        0.5
+      ],
+      "radius": 0.3
+    },
+    {
+      "name": "tree 8",
+      "role": "fuel",
+      "shape": "sphere",
+      "center": [
+        4.2,
+        0.56
+      ],
+      "radius": 0.32
+    },
+    {
+      "name": "tree 9",
+      "role": "fuel",
+      "shape": "sphere",
+      "center": [
+        4.7,
+        0.5
+      ],
+      "radius": 0.3
+    },
+    {
+      "name": "tree 10",
+      "role": "fuel",
+      "shape": "sphere",
+      "center": [
+        5.2,
+        0.56
+      ],
+      "radius": 0.32
+    },
+    {
+      "name": "mist nozzle",
+      "role": "emitter",
+      "material": "water",
+      "shape": "box",
+      "center": [
+        3.7,
+        1.45
+      ],
+      "size": [
+        0.5,
+        0.1
+      ],
+      "velocity": [
+        0,
+        -1.5
+      ],
+      "temperature": 290,
+      "rate": 1
+    }
+  ]
+}
