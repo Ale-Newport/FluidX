@@ -1,0 +1,99 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Jelly cubes (3D)",
+  "category": "Solids & granular",
+  "complexity": "intermediate",
+  "hardware": "laptop",
+  "description": "Three elastic jelly cubes fall onto the floor and onto each other. They squash, bounce and wobble; the material point method handles their contact with no extra collision code.",
+  "instructions": "Orbit with the left mouse button. Swap the jelly for rubber in the Materials tab (stiffer, less squash) and Reset.",
+  "expected": "The lowest cube lands after about 0.3 s, squashes and rebounds; the upper cubes land on it and the three settle into a wobbling pile within about two seconds.",
+  "assumptions": [
+    "Neo-Hookean elasticity (Young's modulus 50 kPa, Poisson ratio 0.3)",
+    "Frictional floor and walls",
+    "No air"
+  ],
+  "references": [
+    "Stomakhin, A. et al. (2013). A material point method for snow simulation. ACM TOG 32(4).",
+    "Hu, Y. et al. (2018). A moving least squares material point method. ACM TOG 37(4)."
+  ],
+  "frame_dt": 0.0166667,
+  "duration": 3,
+  "solver": {
+    "type": "mpm",
+    "dim": 3,
+    "resolution": 0.025
+  },
+  "domain": {
+    "min": [
+      0,
+      0,
+      0
+    ],
+    "max": [
+      1,
+      1,
+      1
+    ]
+  },
+  "objects": [
+    {
+      "name": "cube 1",
+      "role": "soft",
+      "material": "jelly",
+      "shape": "box",
+      "center": [
+        0.5,
+        0.3,
+        0.5
+      ],
+      "size": [
+        0.2,
+        0.2,
+        0.2
+      ]
+    },
+    {
+      "name": "cube 2",
+      "role": "soft",
+      "material": "jelly",
+      "shape": "box",
+      "center": [
+        0.45,
+        0.58,
+        0.48
+      ],
+      "size": [
+        0.18,
+        0.18,
+        0.18
+      ],
+      "rotation": [
+        0,
+        0,
+        25
+      ]
+    },
+    {
+      "name": "cube 3",
+      "role": "soft",
+      "material": "jelly",
+      "shape": "box",
+      "center": [
+        0.56,
+        0.84,
+        0.53
+      ],
+      "size": [
+        0.16,
+        0.16,
+        0.16
+      ],
+      "rotation": [
+        20,
+        0,
+        0
+      ]
+    }
+  ]
+}

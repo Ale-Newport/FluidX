@@ -1,0 +1,82 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Rayleigh-Benard convection (2D)",
+  "category": "Gases & fire",
+  "complexity": "intermediate",
+  "hardware": "laptop",
+  "description": "Air between a hot floor and a cold lid. Once the temperature difference is large enough (Rayleigh number above about 1708) the still, conducting layer breaks up into counter-rotating convection rolls.",
+  "instructions": "Show 'temperature' with the coolwarm map, or 'vorticity' to see the rolls turn in alternate directions. Lower the floor heater's temperature towards the lid's and Reset: the rolls weaken.",
+  "expected": "Thermal plumes rise from the floor and fall from the lid after a few seconds and organise into rolls about as wide as the layer is deep (aspect ratio near 1), which keep drifting and merging.",
+  "assumptions": [
+    "Boussinesq buoyancy",
+    "Effective (numerical plus explicit) thermal diffusivity; the Rayleigh number is only approximate",
+    "Insulated side walls"
+  ],
+  "references": [
+    "Chandrasekhar, S. (1961). Hydrodynamic and Hydromagnetic Stability. Oxford.",
+    "Bodenschatz, E., Pesch, W. & Ahlers, G. (2000). Recent developments in Rayleigh-Benard convection. Annu. Rev. Fluid Mech. 32."
+  ],
+  "frame_dt": 0.0333333,
+  "duration": 30,
+  "solver": {
+    "type": "smoke",
+    "dim": 2,
+    "resolution": 0.01,
+    "params": {
+      "ambient_temperature": 300,
+      "open_top": 0,
+      "thermal_diffusivity": 0.0005
+    }
+  },
+  "domain": {
+    "min": [
+      0,
+      0
+    ],
+    "max": [
+      2.0,
+      0.5
+    ]
+  },
+  "objects": [
+    {
+      "name": "hot floor",
+      "role": "heater",
+      "material": "steel",
+      "shape": "box",
+      "center": [
+        1.0,
+        0.015
+      ],
+      "size": [
+        2.0,
+        0.03
+      ],
+      "temperature": 330
+    },
+    {
+      "name": "cold lid",
+      "role": "heater",
+      "material": "steel",
+      "shape": "box",
+      "center": [
+        1.0,
+        0.485
+      ],
+      "size": [
+        2.0,
+        0.03
+      ],
+      "temperature": 270
+    }
+  ],
+  "display": {
+    "field": "temperature",
+    "colormap": "coolwarm",
+    "range": [
+      270,
+      330
+    ]
+  }
+}
