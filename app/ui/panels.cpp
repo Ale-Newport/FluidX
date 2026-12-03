@@ -115,7 +115,9 @@ void Lab::simulation_panel() {
         if (changed && p.live) runner_.set_param(p.key, v);
         if (ImGui::IsItemDeactivatedAfterEdit()) {
             if (!p.live) runner_.set_param(p.key, v);
+            const bool in_sync = doc_.revision() == applied_revision_;
             doc_.edit("Set " + p.label, [&](json& d) { d["solver"]["params"][p.key] = v; });
+            if (in_sync) applied_revision_ = doc_.revision();  // the runner already has this value
             editing.erase(p.key);
         }
         help_marker(p.help + (p.live ? "" : "\n(Takes effect after Reset.)"));

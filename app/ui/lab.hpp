@@ -2,6 +2,7 @@
 #pragma once
 
 #include <deque>
+#include <functional>
 #include <set>
 #include <string>
 #include <vector>
@@ -44,6 +45,8 @@ private:
     // lab.cpp
     void open_scene(const std::string& path);
     void apply_document(bool keep_camera);  // (re)load the runner from the document
+    void reset_simulation();                // Reset: picks up scene edits made since the last load
+    void new_scene();
     void scan_gallery();
     void menu_bar();
     void gallery_window();
@@ -55,6 +58,22 @@ private:
     void log(const std::string& msg);
     void apply_display_defaults();
     void update_ranges(const Frame& f);
+    // editor.cpp
+    const Scene* edit_scene();  // parsed document, cached per revision
+    void report(const std::string& err);
+    void objects_panel();
+    void object_properties(std::size_t i, int dim);
+    void scene_settings();
+    void materials_panel();
+    bool editor_input(const Vec2& mouse_px, int pw, int ph, bool hovered);  // true: the mouse event was an edit
+    void draw_selection(const Vec2& origin, int pw, int ph, float scale);
+    void save_scene(bool as);
+    std::string prefabs_dir() const;
+    void insert_prefab_file(const std::string& path);
+    void editor_popups();
+    void guard_unsaved(std::function<void()> action);
+    void edit_menu();
+    void edit_shortcuts();
     // panels.cpp
     void scene_panel();
     void simulation_panel();
@@ -82,6 +101,18 @@ private:
     char gallery_filter_[128] = {};
     char open_path_[1024] = {};
     bool open_popup_ = false;
+
+    // Editing state.
+    Scene cached_scene_;
+    bool cached_scene_ok_ = false;
+    std::uint64_t cached_revision_ = ~0ull, applied_revision_ = 0, gesture_ = 0;
+    int selected_ = -1, tool_ = 0;  // tool: 0 select, 1 box, 2 sphere
+    std::string new_role_ = "obstacle", new_material_ = "concrete", edit_error_;
+    bool drag_object_ = false;
+    Vec2 drag_from_{};
+    bool save_as_popup_ = false, prefab_popup_ = false, confirm_discard_ = false;
+    char path_buf_[1024] = {};
+    std::function<void()> pending_action_;
 
     std::deque<std::string> log_;
     std::set<std::string> chart_columns_;

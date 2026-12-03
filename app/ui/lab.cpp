@@ -128,6 +128,9 @@ void Lab::open_scene(const std::string& path) {
     }
     has_scene_ = true;
     show_gallery_ = false;
+    selected_ = -1;
+    tool_ = 0;
+    edit_error_.clear();
     std::string method = doc_.doc()["solver"].value("type", std::string());
     if (backend_ != "cpu" && method != "lbm") backend_ = "cpu";  // only the wind tunnel has a GPU backend
     apply_document(false);
@@ -143,12 +146,29 @@ void Lab::apply_document(bool keep_camera) {
         return;
     }
     runner_.load(s, backend_);
+    applied_revision_ = doc_.revision();
     if (!keep_camera) {
         fit_pending_ = true;
         apply_display_defaults();
     }
     ranged_frame_ = ~0ull;
     glfwSetWindowTitle(window_, ("FluidX - " + s.info.name).c_str());
+}
+
+void Lab::reset_simulation() {
+    if (doc_.revision() != applied_revision_)
+        apply_document(true);
+    else
+        runner_.reset();
+}
+
+void Lab::new_scene() {
+    doc_ = Document();
+    has_scene_ = true;
+    show_gallery_ = false;
+    selected_ = -1;
+    apply_document(false);
+    log("new scene: add objects in the Objects tab, then Save as");
 }
 
 void Lab::apply_display_defaults() {
@@ -176,6 +196,7 @@ void Lab::apply_display_defaults() {
     }
     // Mixed materials (MPM, PBF) read best in their own colours; single liquids by speed.
     view_.particle_channel = d.value("particles", std::string(method == "mpm" || method == "pbf" ? "" : "speed"));
+    view_.particle_colormap = d.value("particle_colormap", view_.particle_colormap);
     if (d.contains("particle_range") && d["particle_range"].is_array() && d["particle_range"].size() == 2) {
         view_.particle_lo = d["particle_range"][0].get<float>();
         view_.particle_hi = d["particle_range"][1].get<float>();
@@ -209,10 +230,28 @@ void Lab::drop_files(const std::vector<std::string>& paths) {
     for (const std::string& p : paths) {
         std::string ext = fs::path(p).extension().string();
         std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (ext == ".json")
-            open_scene(p);
-        else
-            log("cannot open " + fs::path(p).filename().string() + " (drop a scene .json)");
+        if (ext == ".obj" || ext == ".stl" || ext == ".gltf" || ext == ".glb") {
+            if (!has_scene_) new_scene();
+            const Scene* sc = edit_scene();
+            Real size = sc ? (sc->setup.domain_max[1] - sc->setup.domain_min[1]) * Real(0.25) : Real(0.25);
+            report(doc_.import_mesh(p, "obstacle", size));
+            if (edit_error_.empty()) {
+                selected_ = static_cast<int>(doc_.doc()["objects"].size()) - 1;
+                log("imported mesh " + fs::path(p).filename().string() + " as an obstacle");
+            }
+        } else if (ext == ".json") {
+            bool prefab = false;
+            try {
+                prefab = read_scene_json(p).value("format", std::string()) == "fluidx-prefab";
+            } catch (const std::exception&) {
+            }
+            if (prefab && has_scene_)
+                insert_prefab_file(p);
+            else
+                guard_unsaved([this, p] { open_scene(p); });
+        } else {
+            log("cannot open " + fs::path(p).filename().string() + " (drop a scene or prefab .json, or an OBJ/STL/glTF mesh)");
+        }
     }
 }
 
@@ -222,7 +261,14 @@ void Lab::frame() {
     ImGuiIO& io = ImGui::GetIO();
     fps_ = io.Framerate;
     shortcuts();
+    edit_shortcuts();
     menu_bar();
+    editor_popups();
+    // Scene edits show up immediately while the simulation has not started; otherwise on Reset.
+    if (has_scene_ && doc_.revision() != applied_revision_ && !runner_.playing()) {
+        auto f = runner_.latest();
+        if (!f || f->index == 0) apply_document(true);
+    }
 
     const float top = ImGui::GetFrameHeight();
     const ImVec2 ds = io.DisplaySize;
@@ -235,7 +281,23 @@ void Lab::frame() {
 
     ImGui::SetNextWindowPos({0, top});
     ImGui::SetNextWindowSize({kLeftWidth, ds.y - top - kStatusHeight});
-    if (ImGui::Begin("Experiment", nullptr, fixed)) scene_panel();
+    if (ImGui::Begin("Experiment", nullptr, fixed)) {
+        if (ImGui::BeginTabBar("left")) {
+            if (ImGui::BeginTabItem("About")) {
+                scene_panel();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Objects")) {
+                objects_panel();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Materials")) {
+                materials_panel();
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
+        }
+    }
     ImGui::End();
 
     ImGui::SetNextWindowPos({ds.x - kRightWidth, top});
@@ -296,7 +358,7 @@ void Lab::shortcuts() {
     if (io.WantTextInput || !has_scene_) return;
     if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) runner_.playing() ? runner_.pause() : runner_.play();
     if (ImGui::IsKeyPressed(ImGuiKey_Period) || ImGui::IsKeyPressed(ImGuiKey_RightArrow)) runner_.step();
-    if (ImGui::IsKeyPressed(ImGuiKey_R, false) && !io.KeyCtrl && !io.KeySuper) runner_.reset();
+    if (ImGui::IsKeyPressed(ImGuiKey_R, false) && !io.KeyCtrl && !io.KeySuper) reset_simulation();
     if (ImGui::IsKeyPressed(ImGuiKey_F, false) && !io.KeyCtrl && !io.KeySuper) fit_pending_ = true;
     if (ImGui::IsKeyPressed(ImGuiKey_G, false) && !io.KeyCtrl && !io.KeySuper) show_gallery_ = true;
     if (ImGui::IsKeyPressed(ImGuiKey_Q, false) && (io.KeyCtrl || io.KeySuper)) quit_ = true;
@@ -306,16 +368,21 @@ void Lab::menu_bar() {
     if (!ImGui::BeginMainMenuBar()) return;
     if (ImGui::BeginMenu("File")) {
         if (ImGui::MenuItem("Experiment gallery", "G")) show_gallery_ = true;
+        if (ImGui::MenuItem("New scene")) guard_unsaved([this] { new_scene(); });
         if (ImGui::MenuItem("Open scene...")) open_popup_ = true;
-        if (ImGui::MenuItem("Reload scene", nullptr, false, has_scene_ && !doc_.path().empty())) open_scene(doc_.path());
+        ImGui::Separator();
+        if (ImGui::MenuItem("Save", "Ctrl+S", false, has_scene_)) save_scene(false);
+        if (ImGui::MenuItem("Save as...", nullptr, false, has_scene_)) save_scene(true);
+        if (ImGui::MenuItem("Revert to saved", nullptr, false, has_scene_ && !doc_.path().empty())) open_scene(doc_.path());
         ImGui::Separator();
         if (ImGui::MenuItem("Quit", "Ctrl+Q")) quit_ = true;
         ImGui::EndMenu();
     }
+    edit_menu();
     if (ImGui::BeginMenu("Simulation", has_scene_)) {
         if (ImGui::MenuItem(runner_.playing() ? "Pause" : "Play", "Space")) runner_.playing() ? runner_.pause() : runner_.play();
         if (ImGui::MenuItem("Step one frame", ".")) runner_.step();
-        if (ImGui::MenuItem("Reset", "R")) runner_.reset();
+        if (ImGui::MenuItem("Reset", "R")) reset_simulation();
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("View", has_scene_)) {
@@ -345,7 +412,8 @@ void Lab::menu_bar() {
         ImGui::SetNextItemWidth(520);
         bool enter = ImGui::InputText("##path", open_path_, sizeof open_path_, ImGuiInputTextFlags_EnterReturnsTrue);
         if (ImGui::Button("Open") || enter) {
-            open_scene(open_path_);
+            std::string p = open_path_;
+            guard_unsaved([this, p] { open_scene(p); });
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
@@ -400,7 +468,10 @@ void Lab::gallery_window() {
         ImGui::TextUnformatted(g.description.c_str());
         ImGui::PopTextWrapPos();
         ImGui::SetCursorPosY(card_h - ImGui::GetFrameHeightWithSpacing() - 4);
-        if (ImGui::Button("Open")) open_scene(g.path);
+        if (ImGui::Button("Open")) {
+            std::string p = g.path;
+            guard_unsaved([this, p] { open_scene(p); });
+        }
         ImGui::EndChild();
         ImGui::PopID();
         col = (col + 1) % columns;
@@ -415,7 +486,7 @@ void Lab::toolbar() {
     ImGui::SameLine();
     if (ImGui::Button("Step")) runner_.step();
     ImGui::SameLine();
-    if (ImGui::Button("Reset")) runner_.reset();
+    if (ImGui::Button("Reset")) reset_simulation();
     ImGui::SameLine();
     if (ImGui::Button("Fit")) fit_pending_ = true;
     ImGui::SameLine();
@@ -425,6 +496,11 @@ void Lab::toolbar() {
         ImGui::SameLine(0, 24);
         ImGui::AlignTextToFramePadding();
         ImGui::Text("t = %.3f s   frame %llu", f->diagnostics.time, static_cast<unsigned long long>(f->index));
+    }
+    if (has_scene_ && doc_.revision() != applied_revision_) {
+        ImGui::SameLine(0, 24);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored({1.0f, 0.78f, 0.35f, 1}, "Scene edited: Reset to apply");
     }
 }
 
@@ -459,6 +535,7 @@ void Lab::viewport() {
     ImGui::Image((ImTextureID)(std::intptr_t)renderer_.texture(), {static_cast<float>(w), static_cast<float>(h)}, {0, 1}, {1, 0});
     bool hovered = ImGui::IsItemHovered();
     viewport_input({pos.x, pos.y}, w, h, hovered);
+    draw_selection({pos.x, pos.y}, pw, ph, scale);
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
     if (f->dim == 2) {  // scale bar
@@ -496,6 +573,10 @@ void Lab::viewport_input(const Vec2& origin, int w, int h, bool hovered) {
         !ImGui::IsMouseDown(ImGuiMouseButton_Middle))
         dragging = false;
     Vec2 d{io.MouseDelta.x * scale, io.MouseDelta.y * scale};
+    if (editor_input(mouse, pw, ph, hovered)) {
+        dragging = false;
+        return;
+    }
 
     if (cam_.dim == 2) {
         if (hovered && io.MouseWheel != 0) {  // zoom about the cursor
