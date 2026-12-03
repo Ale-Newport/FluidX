@@ -1,3 +1,4 @@
+#include <set>
 #include <stdexcept>
 
 #include "fluidx/solvers/solvers.hpp"
@@ -50,7 +51,9 @@ const std::vector<MethodInfo>& methods() {
     return m;
 }
 
-std::unique_ptr<Solver> make_solver(const std::string& id, const SceneSetup& s, const std::string& backend) {
+namespace {
+
+std::unique_ptr<Solver> create(const std::string& id, const SceneSetup& s, const std::string& backend) {
     if (id == "lbm") return make_lbm(s, backend);
     if (backend != "cpu") throw std::invalid_argument("backend '" + backend + "' is not available for method '" + id + "'");
     if (id == "sph") return make_sph(s);
@@ -63,6 +66,31 @@ std::unique_ptr<Solver> make_solver(const std::string& id, const SceneSetup& s, 
     std::string valid;
     for (const auto& m : methods()) valid += " " + m.id;
     throw std::invalid_argument("unknown solver type '" + id + "'; available:" + valid);
+}
+
+}  // namespace
+
+std::unique_ptr<Solver> make_solver(const std::string& id, const SceneSetup& s, const std::string& backend) {
+    // A misspelt parameter would otherwise be ignored silently and the scene would run with the default.
+    // Known keys: those the solver read while being built, plus its adjustable ones.
+    std::set<std::string> known;
+    SceneSetup::param_reads = &known;
+    std::unique_ptr<Solver> solver;
+    try {
+        solver = create(id, s, backend);
+    } catch (...) {
+        SceneSetup::param_reads = nullptr;
+        throw;
+    }
+    SceneSetup::param_reads = nullptr;
+    for (const auto& p : solver->param_specs()) known.insert(p.key);
+    for (const auto& [key, value] : s.params) {
+        if (known.count(key)) continue;
+        std::string valid;
+        for (const auto& k : known) valid += " " + k;
+        throw std::invalid_argument("solver.params." + key + ": unknown parameter for '" + id + "'; available:" + valid);
+    }
+    return solver;
 }
 
 }  // namespace fx
