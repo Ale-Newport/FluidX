@@ -1,11 +1,14 @@
 #include "fluidx/scene/scene.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <numbers>
 #include <sstream>
+
+#include "fluidx/solvers/solvers.hpp"
 
 namespace fx {
 namespace {
@@ -197,6 +200,17 @@ Scene parse_scene(const json& j, const std::string& base_dir) {
     s.backend = str(sv, "backend", "cpu", "solver");
     SceneSetup& st = s.setup;
     st.dim = static_cast<int>(num(sv, "dim", 2, "solver", 2, 3));
+    {  // Reject unknown methods and unsupported dimensions here, with the field name, not later in make_solver.
+        const MethodInfo* m = nullptr;
+        std::string valid;
+        for (const MethodInfo& mi : methods()) {
+            if (mi.id == s.solver) m = &mi;
+            valid += (valid.empty() ? "" : ", ") + mi.id;
+        }
+        if (!m) fail("solver.type", "unknown method '" + s.solver + "' (available: " + valid + ")");
+        if (std::find(m->dims.begin(), m->dims.end(), st.dim) == m->dims.end())
+            fail("solver.dim", m->name + " does not support " + std::to_string(st.dim) + "D");
+    }
     st.resolution = static_cast<Real>(num(sv, "resolution", 0.02, "solver", 1e-5, 1e4));
     st.seed = static_cast<std::uint64_t>(num(sv, "seed", 1, "solver", 0, 9e15));
     st.gravity = vec(sv, "gravity", Vec3{0, -9.81f, 0}, "solver");

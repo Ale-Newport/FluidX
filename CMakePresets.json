@@ -2,7 +2,8 @@
   "version": 6,
   "configurePresets": [
     {"name": "base", "hidden": true, "generator": "Ninja", "binaryDir": "${sourceDir}/build/${presetName}"},
-    {"name": "release", "inherits": "base", "displayName": "Release (app, tests)", "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}},
+    {"name": "release", "inherits": "base", "displayName": "Release (app, tests, Python module)",
+     "cacheVariables": {"CMAKE_BUILD_TYPE": "Release", "FLUIDX_BUILD_PYTHON": "ON"}},
     {"name": "debug", "inherits": "base", "displayName": "Debug", "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}},
     {"name": "headless", "inherits": "base", "displayName": "Headless (no GUI): core, CLI, tests",
      "cacheVariables": {"CMAKE_BUILD_TYPE": "Release", "FLUIDX_BUILD_APP": "OFF"}},

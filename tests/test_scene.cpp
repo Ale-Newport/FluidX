@@ -31,6 +31,9 @@ TEST_CASE("Scene parsing reports the offending field") {
     j = minimal();
     j["format"] = "other";
     REQUIRE_THROWS(parse_scene(j));
+    j = minimal();
+    j["solver"]["type"] = "warp_drive";
+    REQUIRE_THROWS_WITH(parse_scene(j), ContainsSubstring("solver.type: unknown method 'warp_drive'"));
 }
 
 TEST_CASE("Every bundled scene parses and builds its solver") {
