@@ -2,7 +2,7 @@
   "format": "fluidx-scene",
   "version": 1,
   "name": "Jelly blocks and a crate falling into water (2D)",
-  "category": "Coupled multiphysics",
+  "category": "Coupling",
   "complexity": "intermediate",
   "hardware": "laptop",
   "description": "Two elastic jelly bodies (XPBD lattice springs) and a wooden crate (shape-matched rigid cluster) fall into a water tank simulated with Position Based Fluids. Fluid and solids share one constraint solver: solids count toward the water's density constraint and receive the momentum-conserving reaction, so the water pushes the bodies and the bodies displace the water.",

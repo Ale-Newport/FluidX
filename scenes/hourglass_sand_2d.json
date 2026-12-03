@@ -1,0 +1,104 @@
+{
+  "format": "fluidx-scene",
+  "version": 1,
+  "name": "Hourglass (2D)",
+  "category": "Solids & granular",
+  "complexity": "intermediate",
+  "hardware": "laptop",
+  "description": "Dry sand drains through the 3 cm neck of an hourglass. Granular flow through an orifice runs at a nearly constant rate, independent of how much sand is left above, because the grains arch and the pressure saturates (Janssen effect).",
+  "instructions": "Watch the free surface in the upper bulb: it develops a funnel while the heap below grows at the angle of repose. Narrow the neck by moving the two walls in the editor and Reset to compare the flow rate.",
+  "expected": "Sand starts to drain at once and the mass in the upper bulb falls almost linearly with time (Beverloo law) until it is nearly empty; the pile in the lower bulb keeps a slope of roughly 30 degrees.",
+  "assumptions": [
+    "Dry, cohesionless sand with Drucker-Prager yield",
+    "Coulomb friction 0.5 on the glass",
+    "2D slice, so the Beverloo exponent is 3/2 instead of 5/2"
+  ],
+  "references": [
+    "Beverloo, W. A., Leniger, H. A. & van de Velde, J. (1961). The flow of granular solids through orifices. Chem. Eng. Sci. 15.",
+    "Klar, G. et al. (2016). Drucker-Prager elastoplasticity for sand animation. ACM TOG 35(4)."
+  ],
+  "frame_dt": 0.0166667,
+  "duration": 8,
+  "solver": {
+    "type": "mpm",
+    "dim": 2,
+    "resolution": 0.005,
+    "params": {
+      "wall_friction": 0.5
+    }
+  },
+  "domain": {
+    "min": [
+      0,
+      0
+    ],
+    "max": [
+      0.6,
+      1.0
+    ]
+  },
+  "objects": [
+    {
+      "name": "sand",
+      "role": "fluid",
+      "material": "sand",
+      "shape": "box",
+      "center": [
+        0.3,
+        0.76
+      ],
+      "size": [
+        0.6,
+        0.32
+      ]
+    },
+    {
+      "name": "left glass",
+      "role": "obstacle",
+      "material": "concrete",
+      "shape": "polygon",
+      "center": [
+        0,
+        0
+      ],
+      "points": [
+        [
+          -0.1,
+          0.1
+        ],
+        [
+          0.285,
+          0.5
+        ],
+        [
+          -0.1,
+          0.9
+        ]
+      ]
+    },
+    {
+      "name": "right glass",
+      "role": "obstacle",
+      "material": "concrete",
+      "shape": "polygon",
+      "center": [
+        0,
+        0
+      ],
+      "points": [
+        [
+          0.7,
+          0.1
+        ],
+        [
+          0.7,
+          0.9
+        ],
+        [
+          0.315,
+          0.5
+        ]
+      ]
+    }
+  ]
+}
