@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <tuple>
@@ -69,7 +70,21 @@ void blend_range(float& lo, float& hi, std::pair<float, float> target, bool firs
 
 }  // namespace
 
-Lab::Lab(LabOptions options) : opt_(std::move(options)), backend_(opt_.backend) {}
+Lab::Lab(LabOptions options) : opt_(std::move(options)), backend_(opt_.backend) {
+    if (opt_.output_dir.empty()) {
+#ifdef _WIN32
+        const char* home = std::getenv("USERPROFILE");
+#else
+        const char* home = std::getenv("HOME");
+#endif
+        opt_.output_dir = (fs::path(home ? home : ".") / "FluidX").string();
+    }
+}
+
+Lab::~Lab() {  // finish files in progress rather than lose them on quit
+    stop_video();
+    if (rec_) stop_recording(true);
+}
 
 void Lab::init(GLFWwindow* window) {
     window_ = window;
@@ -126,6 +141,7 @@ void Lab::open_scene(const std::string& path) {
         log(std::string("cannot open scene: ") + e.what());
         return;
     }
+    end_replay();
     has_scene_ = true;
     show_gallery_ = false;
     selected_ = -1;
@@ -147,6 +163,7 @@ void Lab::apply_document(bool keep_camera) {
     }
     runner_.load(s, backend_);
     applied_revision_ = doc_.revision();
+    restart_replay();
     if (!keep_camera) {
         fit_pending_ = true;
         apply_display_defaults();
@@ -157,13 +174,16 @@ void Lab::apply_document(bool keep_camera) {
 }
 
 void Lab::reset_simulation() {
-    if (doc_.revision() != applied_revision_)
+    if (doc_.revision() != applied_revision_) {
         apply_document(true);
-    else
+    } else {
         runner_.reset();
+        restart_replay();
+    }
 }
 
 void Lab::new_scene() {
+    end_replay();
     doc_ = Document();
     has_scene_ = true;
     show_gallery_ = false;
@@ -240,6 +260,8 @@ void Lab::drop_files(const std::vector<std::string>& paths) {
                 selected_ = static_cast<int>(doc_.doc()["objects"].size()) - 1;
                 log("imported mesh " + fs::path(p).filename().string() + " as an obstacle");
             }
+        } else if (ext == ".fxrec") {
+            guard_unsaved([this, p] { open_replay(p); });
         } else if (ext == ".json") {
             bool prefab = false;
             try {
@@ -251,7 +273,8 @@ void Lab::drop_files(const std::vector<std::string>& paths) {
             else
                 guard_unsaved([this, p] { open_scene(p); });
         } else {
-            log("cannot open " + fs::path(p).filename().string() + " (drop a scene or prefab .json, or an OBJ/STL/glTF mesh)");
+            log("cannot open " + fs::path(p).filename().string() +
+                " (drop a scene or prefab .json, a .fxrec replay, or an OBJ/STL/glTF mesh)");
         }
     }
 }
@@ -265,6 +288,8 @@ void Lab::frame() {
     edit_shortcuts();
     menu_bar();
     editor_popups();
+    capture_popups();
+    drive_capture();
     // Scene edits show up immediately while the simulation has not started; otherwise on Reset.
     if (has_scene_ && doc_.revision() != applied_revision_ && !runner_.playing()) {
         auto f = runner_.latest();
@@ -361,10 +386,12 @@ void Lab::frame() {
 void Lab::shortcuts() {
     ImGuiIO& io = ImGui::GetIO();
     if (io.WantTextInput || !has_scene_) return;
-    if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) runner_.playing() ? runner_.pause() : runner_.play();
+    if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) toggle_play();
     if (ImGui::IsKeyPressed(ImGuiKey_Period) || ImGui::IsKeyPressed(ImGuiKey_RightArrow)) runner_.step();
     if (ImGui::IsKeyPressed(ImGuiKey_R, false) && !io.KeyCtrl && !io.KeySuper) reset_simulation();
     if (ImGui::IsKeyPressed(ImGuiKey_F, false) && !io.KeyCtrl && !io.KeySuper) fit_pending_ = true;
+    if (ImGui::IsKeyPressed(ImGuiKey_P, false) && !io.KeyCtrl && !io.KeySuper) request_screenshot();
+    if (ImGui::IsKeyPressed(ImGuiKey_V, false) && !io.KeyCtrl && !io.KeySuper) video_open_ ? stop_video() : start_video();
     if (ImGui::IsKeyPressed(ImGuiKey_G, false) && !io.KeyCtrl && !io.KeySuper) show_gallery_ = true;
     if (ImGui::IsKeyPressed(ImGuiKey_Q, false) && (io.KeyCtrl || io.KeySuper)) quit_ = true;
 }
@@ -385,7 +412,7 @@ void Lab::menu_bar() {
     }
     edit_menu();
     if (ImGui::BeginMenu("Simulation", has_scene_)) {
-        if (ImGui::MenuItem(runner_.playing() ? "Pause" : "Play", "Space")) runner_.playing() ? runner_.pause() : runner_.play();
+        if (ImGui::MenuItem(sim_playing() ? "Pause" : "Play", "Space")) toggle_play();
         if (ImGui::MenuItem("Step one frame", ".")) runner_.step();
         if (ImGui::MenuItem("Reset", "R")) reset_simulation();
         ImGui::EndMenu();
@@ -400,9 +427,10 @@ void Lab::menu_bar() {
         if (ImGui::MenuItem("Fit to domain", "F")) fit_pending_ = true;
         ImGui::EndMenu();
     }
+    capture_menu();
     if (ImGui::BeginMenu("Help")) {
         ImGui::MenuItem("FluidX " FLUIDX_VERSION, nullptr, false, false);
-        ImGui::TextDisabled("Space play/pause  .  step  R reset  F fit  G gallery");
+        ImGui::TextDisabled("Space play/pause  .  step  R reset  F fit  G gallery  P screenshot  V video");
         ImGui::TextDisabled("2D: scroll zoom, drag pan.  3D: drag orbit, right-drag pan, scroll zoom.");
         ImGui::EndMenu();
     }
@@ -469,9 +497,12 @@ void Lab::gallery_window() {
         ImGui::BeginChild("card", {card_w, card_h}, ImGuiChildFlags_Borders);
         ImGui::TextUnformatted(g.name.c_str());
         ImGui::TextDisabled("%s  |  %dD  |  %s  |  %s", g.solver.c_str(), g.dim, g.complexity.c_str(), g.hardware.c_str());
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + card_w - 16);
-        ImGui::TextUnformatted(g.description.c_str());
-        ImGui::PopTextWrapPos();
+        // The description gets the space above the button and is clipped there; the full text is in About.
+        const float desc_h = card_h - ImGui::GetCursorPosY() - ImGui::GetFrameHeightWithSpacing() - 10;
+        ImGui::BeginChild("desc", {card_w - 16, desc_h}, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoInputs);
+        ImGui::TextWrapped("%s", g.description.c_str());
+        ImGui::EndChild();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", g.description.c_str());
         ImGui::SetCursorPosY(card_h - ImGui::GetFrameHeightWithSpacing() - 4);
         if (ImGui::Button("Open")) {
             std::string p = g.path;
@@ -486,8 +517,7 @@ void Lab::gallery_window() {
 
 void Lab::toolbar() {
     ImGui::SetCursorPos({8, 6});
-    bool playing = runner_.playing();
-    if (ImGui::Button(playing ? "Pause" : " Play ")) playing ? runner_.pause() : runner_.play();
+    if (ImGui::Button(sim_playing() ? "Pause" : " Play ")) toggle_play();
     ImGui::SameLine();
     if (ImGui::Button("Step")) runner_.step();
     ImGui::SameLine();
@@ -507,6 +537,7 @@ void Lab::toolbar() {
         ImGui::AlignTextToFramePadding();
         ImGui::TextColored({1.0f, 0.78f, 0.35f, 1}, "Scene edited: Reset to apply");
     }
+    replay_status();
 }
 
 void Lab::viewport() {
@@ -537,6 +568,7 @@ void Lab::viewport() {
     cam_.dim = f->dim;
     update_ranges(*f);
     renderer_.render(*f, st, view_, cam_, pw, ph);
+    rendered_index_ = f->index;
     ImGui::Image((ImTextureID)(std::intptr_t)renderer_.texture(), {static_cast<float>(w), static_cast<float>(h)}, {0, 1}, {1, 0});
     bool hovered = ImGui::IsItemHovered();
     viewport_input({pos.x, pos.y}, w, h, hovered);

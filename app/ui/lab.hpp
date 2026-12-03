@@ -3,11 +3,15 @@
 
 #include <deque>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "app/core/document.hpp"
+#include "app/core/image_io.hpp"
+#include "app/core/recording.hpp"
 #include "app/core/sim_runner.hpp"
 #include "app/ui/renderer.hpp"
 
@@ -20,6 +24,7 @@ struct LabOptions {
     std::string backend = "cpu";
     std::string scenes_dir;  // default: found next to the executable or in the source tree
     std::string exe_dir;     // directory of the executable (resources are looked up relative to it)
+    std::string output_dir;  // screenshots, videos, exports and replays (default: ~/FluidX)
     bool play = false;
 };
 
@@ -28,18 +33,28 @@ struct GalleryEntry {
     int dim = 2;
 };
 
+struct ReplayLog;
+
 class Lab {
 public:
     explicit Lab(LabOptions options);
+    ~Lab();
+    Lab(const Lab&) = delete;
+    Lab& operator=(const Lab&) = delete;
     void init(GLFWwindow* window);  // GL context current
     void frame();                   // one UI frame: input, panels, viewport render
     bool quit_requested() const { return quit_; }
     void drop_files(const std::vector<std::string>& paths);
     // True while the simulation runs: the main loop then redraws continuously instead of waiting for events.
-    bool animating() const { return runner_.playing(); }
+    bool animating() const { return runner_.playing() || video_running_ || video_frames_left_ > 0; }
     // Scripted runs (--frames): queue frames and poll until they are done.
-    void step_frames(int n) { runner_.step(n); }
-    bool idle() { return runner_.wait_idle(0); }
+    void step_frames(int n) { video_open_ ? (void)(video_frames_left_ += n) : runner_.step(n); }
+    bool idle() { return video_frames_left_ == 0 && runner_.wait_idle(0); }
+    // Capture (output.cpp). The main loop calls after_render once the window has been drawn.
+    void request_screenshot(const std::string& path = "");
+    void start_video(const std::string& path = "");
+    void stop_video();
+    void after_render(int fb_w, int fb_h);
 
 private:
     // lab.cpp
@@ -68,7 +83,7 @@ private:
     bool editor_input(const Vec2& mouse_px, int pw, int ph, bool hovered);  // true: the mouse event was an edit
     void draw_selection(const Vec2& origin, int pw, int ph, float scale);
     void save_scene(bool as);
-    std::string prefabs_dir() const;
+    std::vector<std::string> prefab_dirs() const;
     void insert_prefab_file(const std::string& path);
     void editor_popups();
     void guard_unsaved(std::function<void()> action);
@@ -81,6 +96,21 @@ private:
     void set_probes(std::vector<Probe> probes);
     void set_seeds(std::vector<Vec3> seeds);
     void apply_measure_defaults();  // probes and streamline seeds suggested by the scene
+    // output.cpp
+    std::string output_path(const std::string& kind, const std::string& ext) const;
+    bool sim_playing() const { return runner_.playing() || video_running_; }
+    void toggle_play();
+    void drive_capture();
+    void export_frame_files(const std::vector<std::string>& formats);
+    void export_series();
+    void start_recording();
+    void stop_recording(bool save);
+    void open_replay(const std::string& path);
+    void restart_replay();
+    void end_replay();
+    void replay_status();
+    void capture_menu();
+    void capture_popups();
     // panels.cpp
     void scene_panel();
     void simulation_panel();
@@ -126,6 +156,19 @@ private:
     std::vector<Vec3> seeds_;
     int measure_tool_ = 0, next_probe_ = 1;  // tool: 0 off, 1 place probes, 2 seed streamlines
     std::string probe_quantity_ = "|u| [m/s]";
+
+    // Capture state.
+    std::string screenshot_request_, video_path_;
+    std::unique_ptr<AviWriter> video_;
+    bool video_open_ = false, video_running_ = false;
+    int video_w_ = 0, video_h_ = 0, video_frames_left_ = 0;
+    std::uint64_t video_last_ = ~0ull, rendered_index_ = ~0ull;
+    bool export_fmt_[3] = {true, true, true}, replay_popup_ = false;
+    std::shared_ptr<ReplayLog> rec_, check_;
+    json rec_scene_;
+    std::optional<Recording> replay_;
+    int seek_frame_ = 0;
+    bool replay_started_ = false;
 
     std::deque<std::string> log_;
     std::set<std::string> chart_columns_;

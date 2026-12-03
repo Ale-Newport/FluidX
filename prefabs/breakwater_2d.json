@@ -1,0 +1,35 @@
+{
+  "format": "fluidx-prefab",
+  "version": 1,
+  "name": "Breakwater (2D)",
+  "objects": [
+    {
+      "name": "breakwater",
+      "role": "obstacle",
+      "material": "concrete",
+      "shape": "polygon",
+      "center": [
+        0,
+        0
+      ],
+      "points": [
+        [
+          -0.4,
+          0
+        ],
+        [
+          0.4,
+          0
+        ],
+        [
+          0.15,
+          0.25
+        ],
+        [
+          -0.15,
+          0.25
+        ]
+      ]
+    }
+  ]
+}

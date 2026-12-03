@@ -84,14 +84,14 @@ if(FLUIDX_METAL)
 endif()
 
 # GUI-independent parts of the desktop lab (simulation thread, editor model, recording); unit-tested headless.
-add_library(fluidx_app_core STATIC app/core/sim_runner.cpp app/core/document.cpp app/core/image_io.cpp)
+add_library(fluidx_app_core STATIC app/core/sim_runner.cpp app/core/document.cpp app/core/image_io.cpp app/core/recording.cpp)
 target_include_directories(fluidx_app_core PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(fluidx_app_core PUBLIC fluidx_core PRIVATE fx_stb fx_warnings)
 
 if(FLUIDX_BUILD_APP)
   add_library(fx_glad STATIC third_party/glad/src/gl.c)
   target_include_directories(fx_glad SYSTEM PUBLIC third_party/glad/include)
-  add_executable(fluidx-lab app/main.cpp app/ui/lab.cpp app/ui/panels.cpp app/ui/editor.cpp app/ui/measure.cpp app/ui/renderer.cpp app/ui/gl.cpp)
+  add_executable(fluidx-lab app/main.cpp app/ui/lab.cpp app/ui/panels.cpp app/ui/editor.cpp app/ui/measure.cpp app/ui/output.cpp app/ui/renderer.cpp app/ui/gl.cpp)
   target_link_libraries(fluidx-lab PRIVATE fluidx_app_core fx_imgui fx_glad fx_warnings)
   # Fallback location of the bundled scenes when running from the build tree.
   target_compile_definitions(fluidx-lab PRIVATE FLUIDX_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
@@ -124,3 +124,4 @@ endif()
 
 install(TARGETS fluidx-cli RUNTIME DESTINATION bin)
 install(DIRECTORY scenes/ DESTINATION share/fluidx/scenes)
+install(DIRECTORY prefabs/ DESTINATION share/fluidx/prefabs)

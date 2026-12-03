@@ -5,6 +5,8 @@
 
 #include <thread>
 
+#include "app/core/image_io.hpp"
+#include "app/core/recording.hpp"
 #include "app/core/sim_runner.hpp"
 #include "fluidx/scene/scene.hpp"
 #include "fluidx/solvers/solvers.hpp"
@@ -143,10 +145,136 @@ TEST_CASE("Screenshots and video frames encode") {
     CHECK(jpg[1] == 0xD8);  // JPEG start-of-image marker
     auto path = std::filesystem::temp_directory_path() / "fluidx_shot_test.png";
     write_png(path.string(), px, w, h);
-    std::ifstream in(path, std::ios::binary);
-    char sig[8] = {};
-    in.read(sig, 8);
-    CHECK(std::string(sig + 1, 3) == "PNG");
+    {
+        std::ifstream in(path, std::ios::binary);  // closed before remove(): Windows cannot delete an open file
+        char sig[8] = {};
+        in.read(sig, 8);
+        CHECK(std::string(sig + 1, 3) == "PNG");
+    }
     std::filesystem::remove(path);
     CHECK_THROWS(encode_jpeg(px, w, h + 1));
+}
+
+namespace {
+std::uint32_t le32(const std::string& b, std::size_t at) {
+    std::uint32_t v = 0;
+    for (int i = 3; i >= 0; --i) v = (v << 8) | static_cast<unsigned char>(b[at + static_cast<std::size_t>(i)]);
+    return v;
+}
+std::string slurp(const std::filesystem::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+std::uint64_t hash_now(SimRunner& r) {
+    std::uint64_t h = 0;
+    r.post([&](Solver& s) { h = s.state_hash(); });
+    REQUIRE(r.wait_idle(600));
+    return h;
+}
+}  // namespace
+
+TEST_CASE("Video frames go into a well-formed MJPEG AVI") {
+    const int w = 32, h = 16;
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(w) * h * 4, 128);
+    auto path = std::filesystem::temp_directory_path() / "fluidx_video_test.avi";
+    {
+        AviWriter avi(path.string(), w, h, 30);
+        for (int i = 0; i < 3; ++i) avi.add_frame(encode_jpeg(px, w, h));
+        avi.close();
+        CHECK(avi.frames() == 3);
+    }
+    const std::string b = slurp(path);
+    std::filesystem::remove(path);
+    REQUIRE(b.size() > 300);
+    CHECK(b.substr(0, 4) == "RIFF");
+    CHECK(le32(b, 4) == b.size() - 8);
+    CHECK(b.substr(8, 4) == "AVI ");
+    CHECK(le32(b, 48) == 3u);   // avih total frames
+    CHECK(le32(b, 140) == 3u);  // strh length
+    CHECK(b.substr(220, 4) == "movi");
+    const std::size_t idx = b.find("idx1");
+    REQUIRE(idx != std::string::npos);
+    CHECK(le32(b, idx + 4) == 48u);
+    CHECK(le32(b, 216) == idx - 220);  // movi list size
+}
+
+TEST_CASE("Replay files round-trip and reject corruption") {
+    Recording r;
+    r.scene = {{"format", "fluidx-scene"}, {"objects", {{{"path", "meshes/bunny.obj"}}}}};
+    r.scene = with_absolute_paths(r.scene, "/data/scenes");
+    CHECK(r.scene["objects"][0]["path"] == std::filesystem::path("/data/scenes/meshes/bunny.obj").string());
+    r.frames = 42;
+    r.events = {{3, "sound_speed", 20.5}, {9, "cfl", 0.3}};
+    r.hashes = {{10, 0xDEADBEEFCAFEull}, {20, 7}};
+    r.checkpoints = {{0, {'a', 'b', 'c'}}, {20, std::vector<char>(1000, 'x')}};
+    auto path = std::filesystem::temp_directory_path() / "fluidx_replay_test.fxrec";
+    save_recording(path.string(), r);
+    Recording back = load_recording(path.string());
+    CHECK(back.scene == r.scene);
+    CHECK(back.frames == 42);
+    REQUIRE(back.events.size() == 2);
+    CHECK(back.events[1].key == "cfl");
+    CHECK(back.events[1].frame == 9);
+    CHECK(back.hashes == r.hashes);
+    CHECK(back.checkpoints == r.checkpoints);
+
+    std::string bytes = slurp(path);
+    {
+        std::ofstream out(path, std::ios::binary | std::ios::trunc);
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size() - 10));  // truncated
+    }
+    CHECK_THROWS_WITH(load_recording(path.string()), Catch::Matchers::ContainsSubstring("truncated"));
+    {
+        std::ofstream out(path, std::ios::binary | std::ios::trunc);
+        out << "not a replay";
+    }
+    CHECK_THROWS(load_recording(path.string()));
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("A recorded run with a parameter change replays to the same state", "[threads]") {
+    Scene s = scene_file("dam_break_2d.json");
+    std::vector<char> checkpoint;
+    std::vector<ParamEvent> events;
+    std::uint64_t expected = 0;
+    {
+        SimRunner r;
+        r.load(s);
+        r.step(4);
+        REQUIRE(r.wait_idle(600));
+        r.post([&](Solver& solver) {
+            StateIO w = StateIO::writer();
+            solver.serialize(w);
+            checkpoint = w.bytes();
+        });
+        r.set_param("artificial_viscosity", 0.05);  // takes effect before frame 4 -> 5
+        r.step(4);
+        REQUIRE(r.wait_idle(600));
+        events = r.applied_params();
+        expected = hash_now(r);
+    }
+    REQUIRE(events.size() == 1);
+    CHECK(events[0].frame == 4);
+
+    SimRunner replay;
+    replay.load(s);
+    replay.schedule_params(events);
+    replay.step(8);
+    REQUIRE(replay.wait_idle(600));
+    CHECK(hash_now(replay) == expected);
+
+    // Seeking: restore the frame-4 checkpoint and run the rest again.
+    replay.restore(checkpoint, 4);
+    REQUIRE(replay.wait_idle(600));
+    CHECK(replay.latest()->index == 4);
+    replay.step(4);
+    REQUIRE(replay.wait_idle(600));
+    CHECK(hash_now(replay) == expected);
+
+    // Without the parameter change the run diverges, so the check above means something.
+    SimRunner plain;
+    plain.load(s);
+    plain.step(8);
+    REQUIRE(plain.wait_idle(600));
+    CHECK(hash_now(plain) != expected);
 }

@@ -1,5 +1,6 @@
 #include "app/core/sim_runner.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -123,23 +124,77 @@ void SimRunner::post(std::function<void(Solver&)> job) {
 }
 
 void SimRunner::set_param(const std::string& key, double value) {
-    post([this, key, value](Solver& s) {
-        switch (s.set_param(key, value)) {
-            case ParamResult::Applied:
-                worker_scene_.setup.params[key] = value;
-                break;
-            case ParamResult::NeedsRestart:
-                worker_scene_.setup.params[key] = value;
-                log(key + ": takes effect after Reset");
-                break;
-            case ParamResult::OutOfRange:
-                log(key + ": value out of range");
-                break;
-            case ParamResult::Unknown:
-                log(key + ": unknown parameter");
-                break;
-        }
+    std::lock_guard lock(mu_);
+    commands_.push_back([this, key, value] {
+        if (solver_) apply_param(key, value);
     });
+    cv_.notify_all();
+}
+
+// Worker thread.
+void SimRunner::apply_param(const std::string& key, double value) {
+    switch (solver_->set_param(key, value)) {
+        case ParamResult::Applied:
+            worker_scene_.setup.params[key] = value;
+            break;
+        case ParamResult::NeedsRestart:
+            worker_scene_.setup.params[key] = value;
+            log(key + ": takes effect after Reset");
+            break;
+        case ParamResult::OutOfRange:
+            log(key + ": value out of range");
+            return;
+        case ParamResult::Unknown:
+            log(key + ": unknown parameter");
+            return;
+    }
+    std::lock_guard lock(mu_);
+    applied_.push_back({frame_index_, key, value});
+}
+
+std::vector<ParamEvent> SimRunner::applied_params() const {
+    std::lock_guard lock(mu_);
+    return applied_;
+}
+
+void SimRunner::schedule_params(std::vector<ParamEvent> events) {
+    std::stable_sort(events.begin(), events.end(), [](const ParamEvent& a, const ParamEvent& b) { return a.frame < b.frame; });
+    std::lock_guard lock(mu_);
+    commands_.push_back([this, events = std::move(events)] {
+        std::lock_guard l(mu_);
+        scheduled_ = events;
+        next_scheduled_ = 0;
+    });
+    cv_.notify_all();
+}
+
+void SimRunner::restore(std::vector<char> checkpoint, std::uint64_t frame) {
+    playing_ = false;
+    std::lock_guard lock(mu_);
+    pending_steps_ = 0;
+    commands_.push_back([this, checkpoint = std::move(checkpoint), frame]() mutable {
+        if (!solver_) return;
+        try {
+            StateIO r = StateIO::reader(std::move(checkpoint));
+            solver_->serialize(r);
+        } catch (const std::exception& e) {
+            log(std::string("cannot restore checkpoint: ") + e.what());
+            return;
+        }
+        std::vector<ParamEvent> redo;
+        {
+            std::lock_guard l(mu_);
+            frame_index_ = frame;
+            history_.clear();
+            probe_history_.clear();
+            next_scheduled_ = 0;
+            while (next_scheduled_ < scheduled_.size() && scheduled_[next_scheduled_].frame < frame)
+                redo.push_back(scheduled_[next_scheduled_++]);
+        }
+        for (const ParamEvent& e : redo) apply_param(e.key, e.value);  // parameters are not part of the state
+        publish();
+    });
+    cv_.notify_all();
 }
 
 void SimRunner::set_frame_hook(std::function<void(Solver&, const Frame&)> hook) {
@@ -232,6 +287,9 @@ void SimRunner::rebuild() {
         history_.clear();
         probe_history_.clear();
         frame_index_ = 0;
+        applied_.clear();
+        scheduled_.clear();
+        next_scheduled_ = 0;
         if (!s) latest_.reset();
     }
     solver_ = std::move(s);
@@ -324,7 +382,11 @@ void SimRunner::worker() {
             continue;
         }
         if (pending_steps_ > 0) --pending_steps_;
+        std::vector<ParamEvent> due;
+        while (next_scheduled_ < scheduled_.size() && scheduled_[next_scheduled_].frame <= frame_index_)
+            due.push_back(scheduled_[next_scheduled_++]);
         lock.unlock();
+        for (const ParamEvent& e : due) apply_param(e.key, e.value);
         auto t0 = std::chrono::steady_clock::now();
         std::string err;
         try {

@@ -1,0 +1,49 @@
+{
+  "format": "fluidx-prefab",
+  "version": 1,
+  "name": "Crate stack (2D)",
+  "objects": [
+    {
+      "name": "crate 1",
+      "role": "rigid",
+      "material": "wood",
+      "shape": "box",
+      "center": [
+        -0.065,
+        0.06
+      ],
+      "size": [
+        0.12,
+        0.12
+      ]
+    },
+    {
+      "name": "crate 2",
+      "role": "rigid",
+      "material": "wood",
+      "shape": "box",
+      "center": [
+        0.065,
+        0.06
+      ],
+      "size": [
+        0.12,
+        0.12
+      ]
+    },
+    {
+      "name": "crate 3",
+      "role": "rigid",
+      "material": "wood",
+      "shape": "box",
+      "center": [
+        0,
+        0.185
+      ],
+      "size": [
+        0.12,
+        0.12
+      ]
+    }
+  ]
+}
