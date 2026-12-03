@@ -190,6 +190,7 @@ public:
         pv.velocities = v_.empty() ? nullptr : v_[0].v.data();
         pv.radius = dx_ * Real(0.3);
         pv.material = mat_.data();
+        for (const PointMaterial& pm : mats_) pv.palette.push_back(pm.m.color);
         speed_.resize(x_.size());
         J_.resize(x_.size());
         for (std::size_t p = 0; p < x_.size(); ++p) {

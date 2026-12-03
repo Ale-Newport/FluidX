@@ -119,7 +119,8 @@ struct ParticleView {
     const Real* velocities = nullptr;  // may be null
     Real radius = 0.01f;
     std::vector<Channel> scalars;
-    const std::uint8_t* material = nullptr;  // index into SceneSetup material palette (may be null)
+    const std::uint8_t* material = nullptr;     // index into palette (may be null)
+    std::vector<std::array<float, 3>> palette;  // display colour of each material index
 };
 
 struct FieldView {

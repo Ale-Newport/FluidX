@@ -137,6 +137,7 @@ public:
         pv.velocities = ps_.v.empty() ? nullptr : ps_.v[0].v.data();
         pv.radius = h_ * Real(0.5);
         pv.material = ps_.mat.data();
+        for (const Material& m : ps_.materials) pv.palette.push_back(m.color);
         speed_.resize(ps_.size());
         for (std::size_t i = 0; i < ps_.size(); ++i) speed_[i] = length(ps_.v[i]);
         pv.scalars = {{"speed", "m/s", speed_.data()},

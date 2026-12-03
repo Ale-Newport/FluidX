@@ -7,6 +7,7 @@
 
 #include "app/core/sim_runner.hpp"
 #include "fluidx/scene/scene.hpp"
+#include "fluidx/solvers/solvers.hpp"
 
 using namespace fx;
 using namespace fx::app;
@@ -95,4 +96,17 @@ TEST_CASE("Streamlines follow a uniform channel flow", "[threads]") {
     // Near the wall-side inflow the flow is along +x: the line runs downstream and stays near its height.
     CHECK(line.back()[0] > line.front()[0] + 0.3f);
     CHECK(std::abs(line.front()[1] - 0.05f) < 0.05f);
+}
+
+TEST_CASE("Particle sets carry a colour for every material index") {
+    for (const char* name : {"dam_break_2d.json", "floating_crates_2d.json", "sand_pile_pbf_2d.json"}) {
+        Scene s = scene_file(name);
+        auto solver = make_solver(s.solver, s.setup);
+        for (const ParticleView& p : solver->particles()) {
+            if (!p.material) continue;
+            INFO(name << " / " << p.name);
+            REQUIRE_FALSE(p.palette.empty());
+            for (std::size_t i = 0; i < p.count; ++i) REQUIRE(p.material[i] < p.palette.size());
+        }
+    }
 }
